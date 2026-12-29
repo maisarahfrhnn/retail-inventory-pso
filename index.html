@@ -1,0 +1,2875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail inventory PSO</title>
+<meta name="claude:search" content="An interactive system that sets daily retail store stock levels with Particle Swarm Optimization on a 73,100-record retail dataset. Pick a store, product and day, tune swarm and cost parameters, and watch particles settle in the cost valley while convergence and cost breakdowns update. An illustrated store shelf shows every product for a chosen store and day, with hover cards giving each product's details and optimal stock. It also runs batch tests, parameter sensitivity sweeps, a step-by-step fitness calculator and a code map, in a dark control-room style dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e4e9ed,#121518);--pan:light-dark(#ffffff,#1c2024);--pan2:light-dark(#f3f5f7,#23282d);
+--line:light-dark(#c8d0d6,#30373d);--ink:light-dark(#101315,#eef1f3);--mut:light-dark(#4f5a63,#9ba6af);
+--red:#e8251a;--redbg:light-dark(#fde4e2,#3a1b19);--steel:light-dark(#5d6b77,#d5dbe0);--ok:light-dark(#11734b,#4cc08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(26px,3.4vw,40px)}h2{font-size:20px}h3{font-size:16px}
+p{margin:0 0 10px;max-width:72ch}
+a{color:inherit}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--pan2);cursor:pointer}
+button:hover{border-color:var(--steel)}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+select,input[type=number]{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--pan);padding:0 10px;width:100%}
+input[type=range]{width:100%;accent-color:var(--red)}
+label{font-size:13px;color:var(--mut);display:block;margin-bottom:3px}
+pre,.scroll{overflow-x:auto}code,pre{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:100%}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--pan)}
+.brand{display:flex;gap:10px;align-items:center;margin-right:auto}
+.logo{width:36px;height:36px;border-radius:8px;background:var(--red);color:#fff;display:grid;place-items:center;font:700 15px "Inter Tight",sans-serif}
+.brand b{display:block;font:600 16px "Inter Tight",sans-serif}.brand small{color:var(--mut);font-size:13px}
+.pill{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--pan2)}
+.pill b{color:var(--ink)}
+nav{border-right:1px solid var(--line);background:var(--pan);padding:14px 10px;display:flex;flex-direction:column;gap:4px}
+nav a{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:8px;text-decoration:none;min-height:44px}
+nav a span{font-size:12px;color:var(--mut);display:block}
+nav a .n{width:24px;height:24px;border-radius:6px;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;flex:none;color:var(--mut)}
+nav a[aria-current=page]{background:var(--pan2);box-shadow:inset 3px 0 0 var(--red)}
+nav a[aria-current=page] .n{background:var(--red);border-color:var(--red);color:#fff}
+main{padding:18px;display:flex;flex-direction:column;gap:16px}
+[hidden]{display:none!important}
+section{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.split{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+@media(max-width:1000px){.split{grid-template-columns:minmax(0,1fr)}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{background:var(--pan2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi small{font-size:12px;color:var(--mut);display:block}
+.kpi b{font:600 24px "Inter Tight",sans-serif;display:block}
+.kpi.hot b{color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.muted{color:var(--mut)}.small{font-size:13px}
+.svgw{width:100%;display:block}
+svg text{font-family:Inter,sans-serif;font-size:12px;fill:var(--mut)}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:13px}
+.bar i{display:block;height:14px;border-radius:4px;background:var(--steel)}
+.bar i.r{background:var(--red)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.stackbar{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--pan2)}
+.stackbar div{height:100%}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--mut);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line)}
+.tag.High{background:var(--redbg);border-color:var(--red)}
+.steps{display:flex;flex-direction:column;gap:6px;font-variant-numeric:tabular-nums}
+.steps div{padding:8px 10px;background:var(--pan2);border-radius:8px;border:1px solid var(--line)}
+.steps b{color:var(--red)}
+.prog{height:8px;background:var(--pan2);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--red);width:0}
+.flow{display:flex;flex-wrap:wrap;gap:8px}
+.flow a{display:flex;gap:8px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;background:var(--pan2);font-size:14px}
+.flow a b{width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:12px}
+details summary{cursor:pointer;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);border-left:3px solid var(--red);padding-left:10px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 14px;padding:16px;border-radius:12px;background:light-dark(#efe7dc,#201c18)}
+.prod{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:10px 10px 12px;min-height:0;height:auto;border:0;border-radius:8px 8px 0 0;background:transparent;border-bottom:12px solid light-dark(#9a6b42,#6d4a2c);box-shadow:0 10px 0 -4px light-dark(#7c5333,#4b321d);text-align:left;transition:transform .15s}
+.prod:hover,.prod:focus-visible,.prod.on{transform:translateY(-4px);background:var(--pan)}
+.prod svg{width:100%;height:auto;aspect-ratio:10/9;display:block}
+.prod .id{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.prod .id span{color:var(--mut);font-weight:400}
+.gauge{position:relative;height:8px;border-radius:4px;background:var(--pan2);border:1px solid var(--line)}
+.gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--steel)}
+.gauge b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--red);border-radius:2px}
+.st{font-size:12px;color:var(--mut)}.st.short{color:var(--red);font-weight:600}
+#tip{position:fixed;z-index:50;width:300px;max-width:calc(100vw - 24px);pointer-events:none;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font-size:13px;opacity:0;transition:opacity .12s}
+#tip.show{opacity:1}
+.pd h3{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.pd h3 svg{width:44px;height:40px;flex:none}
+.pd dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:0}
+.pd dt{color:var(--mut)}.pd dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.pd .verdict{margin-top:8px;padding:8px;border-radius:8px;background:var(--pan2)}
+.pd .verdict b{color:var(--red)}
+#shSel{font-size:14px}#shSel h3 svg{width:64px;height:58px}
+.tools{padding:10px 12px;border-bottom:1px solid var(--line);gap:6px}
+.tools button{min-height:36px;font-size:14px}
+.tools button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+#rack3d{position:relative;height:clamp(380px,62vh,640px);cursor:grab;touch-action:none;outline-offset:-3px;
+  background:radial-gradient(ellipse at 50% 25%,light-dark(#fbfcfd,#343b42),light-dark(#c3cbd2,#0d1013) 75%)}
+#rack3d:active{cursor:grabbing}
+#rack3d canvas{display:block;width:100%!important;height:100%!important}
+#rack3d .hint{position:absolute;left:12px;bottom:10px;right:12px;font-size:13px;color:var(--mut);pointer-events:none}
+.recart{width:84px;height:76px;float:right;margin:0 0 4px 8px}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}nav a{flex:none}nav a span{display:none}main{padding:12px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:80px minmax(0,1fr) 60px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand"><div class="logo">PSO</div><div><b>Retail inventory PSO</b><small>ISP611 · Demand-factor-aware stock optimisation</small></div></div>
+  <div class="pill" id="hdrRec">Loading dataset…</div>
+  <button class="pri" id="hdrRun">Run PSO</button>
+</header>
+<nav id="nav">
+  <a href="#overview"><b class="n">1</b><div>Overview<span>The problem</span></div></a>
+  <a href="#dataset"><b class="n">2</b><div>Dataset<span>73,100 records</span></div></a>
+  <a href="#shelf"><b class="n">3</b><div>Store shelf<span>Products by day</span></div></a>
+  <a href="#optimise"><b class="n">4</b><div>Optimise<span>Run the swarm</span></div></a>
+  <a href="#batch"><b class="n">5</b><div>Batch test<span>Many records</span></div></a>
+  <a href="#sensitivity"><b class="n">6</b><div>Sensitivity<span>Tune parameters</span></div></a>
+  <a href="#formula"><b class="n">7</b><div>Formula<span>Fitness step by step</span></div></a>
+  <a href="#code"><b class="n">8</b><div>Code map<span>Python source</span></div></a>
+</nav>
+<main>
+
+<!-- OVERVIEW -->
+<section id="v-overview">
+  <div class="grid split">
+    <div class="card">
+      <h1>How much stock should a store hold today?</h1>
+      <p style="margin-top:10px">Stores in the dataset hold almost twice the forecast demand on average, yet busy days with promotions, bad weather or peak season can still run short. This system lets a particle swarm search for the daily stock level with the lowest total cost.</p>
+      <p class="muted small">Fitness = holding cost + stockout cost + demand-factor penalty. Each particle is one candidate inventory level.</p>
+      <div class="kpis" id="ovK" style="margin-top:12px"></div>
+      <div class="flow" style="margin-top:14px">
+        <a href="#dataset"><b>1</b>Explore the data</a><a href="#shelf"><b>2</b>Browse the shelf</a><a href="#optimise"><b>3</b>Run the swarm</a><a href="#batch"><b>4</b>Test 1,000 records</a><a href="#sensitivity"><b>5</b>Tune parameters</a><a href="#formula"><b>6</b>Explain the formula</a>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h3>Live swarm · Scenario 5 (Toys, high risk)</h3><span class="small muted" id="ovIt"></span></div>
+      <svg class="svgw" id="ovSvg" height="300" role="img" aria-label="Particles moving along the total cost curve"></svg>
+      <p class="small muted" id="ovTxt"></p>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Average stock vs forecast demand, by category</h3><p class="small muted">Recorded inventory is far above the demand forecast in every category, which drives holding cost.</p><div class="bars" id="ovCat"></div></div>
+    <div class="card"><h3>Demand-factor risk across all records</h3><p class="small muted">R = (promotion + weather + season) ÷ 3. A higher R means demand is more likely to rise above the forecast.</p><div class="bars" id="ovRisk"></div></div>
+  </div>
+</section>
+
+<!-- DATASET -->
+<section id="v-dataset" hidden>
+  <div class="card">
+    <h2>Dataset explorer</h2>
+    <p class="small muted">Kaggle Retail Store Inventory Forecasting Dataset. Filter the records, then send any row to the optimiser.</p>
+    <div class="fields" style="margin-top:10px">
+      <div><label for="fStore">Store</label><select id="fStore"></select></div>
+      <div><label for="fCat">Category</label><select id="fCat"></select></div>
+      <div><label for="fProd">Product</label><select id="fProd"></select></div>
+      <div><label for="fW">Weather</label><select id="fW"></select></div>
+      <div><label for="fSe">Season</label><select id="fSe"></select></div>
+      <div><label for="fPr">Promotion</label><select id="fPr"><option value="">All</option><option value="1">Yes</option><option value="0">No</option></select></div>
+      <div><label for="fLv">Risk level</label><select id="fLv"><option value="">All</option><option>Low</option><option>Moderate</option><option>High</option></select></div>
+    </div>
+    <div class="kpis" id="dsK" style="margin-top:14px"></div>
+  </div>
+  <div class="card">
+    <div class="scroll"><table class="stack" id="dsT"></table></div>
+    <div class="row" style="margin-top:10px;justify-content:space-between"><span class="small muted" id="dsPg"></span><div class="row"><button id="dsPrev">Previous</button><button id="dsNext">Next</button></div></div>
+  </div>
+</section>
+
+<!-- SHELF -->
+<section id="v-shelf" hidden>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px">
+      <div><h2>Store shelf</h2><p class="small muted" style="margin:4px 0 0">All 20 products in one store on one day. Point at a product for its details and PSO result; click it to open it in Optimise.</p></div>
+      <div class="row">
+        <div style="width:110px"><label for="shStore">Store</label><select id="shStore"></select></div>
+        <div style="width:170px"><label for="shDate">Date</label><input id="shDate" type="date"></div>
+        <button id="shPrev" style="align-self:flex-end" aria-label="Previous day">Previous day</button>
+        <button id="shNext" style="align-self:flex-end" aria-label="Next day">Next day</button>
+      </div>
+    </div>
+    <div class="kpis" id="shK" style="margin-top:14px"></div>
+  </div>
+  <div class="grid split" id="rackWrap">
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="row tools">
+        <button id="cvFront">Front</button><button id="cvBack">Back</button><button id="cvEnd">End</button><button id="cvReset">Overview</button>
+        <button id="cvSpin" aria-pressed="true">Auto-rotate on</button><button id="cvFlat">Flat view</button>
+      </div>
+      <div id="rack3d" tabindex="0" aria-label="3D store rack. Drag to rotate, scroll or pinch to zoom, arrow keys to turn."><div class="hint">Drag to rotate 360° · scroll to zoom · click a product to inspect · double-click to optimise</div></div>
+    </div>
+    <div class="card pd" id="shSel"></div>
+  </div>
+  <div id="flatWrap" hidden>
+    <p class="note" id="flatNote" hidden>The 3D rack needs an internet connection to load its 3D engine, so the flat shelf is shown instead.</p>
+    <div class="shelf" id="shelf"></div>
+    <div class="leg" style="margin-top:10px"><span><i style="background:var(--steel)"></i>Current stock</span><span><i style="background:var(--red)"></i>PSO optimal stock</span><span>Bar scale: 0 to the larger of the two</span></div>
+  </div>
+</section>
+
+<!-- OPTIMISE -->
+<section id="v-optimise" hidden>
+  <div class="grid split">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;gap:10px">
+        <h2>Swarm in the cost valley</h2>
+        <div class="row"><button id="bRun" class="pri">Run</button><button id="bStep">Step</button><button id="bReset">Reset</button>
+        <select id="spd" aria-label="Speed" style="width:auto"><option value="4">Slow</option><option value="15" selected>Normal</option><option value="60">Fast</option><option value="999">Instant</option></select></div>
+      </div>
+      <svg class="svgw" id="swSvg" height="340" role="img" aria-label="Total cost curve with particles"></svg>
+      <div class="leg"><span><i style="background:var(--steel)"></i>Particle</span><span><i style="background:var(--red)"></i>Global best</span><span><i style="background:var(--mut)"></i>Total cost curve</span></div>
+      <div class="kpis" id="opK" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h3>Record</h3>
+      <div class="row" style="margin:8px 0" id="presets"></div>
+      <div class="fields">
+        <div><label for="rStore">Store</label><select id="rStore"></select></div>
+        <div><label for="rProd">Product</label><select id="rProd"></select></div>
+        <div style="grid-column:1/-1"><label for="rDate">Date</label><input id="rDate" type="date"></div>
+      </div>
+      <button id="rRand" style="margin-top:8px;width:100%">Random record</button>
+      <div class="steps small" id="recBox" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Convergence</h3><p class="small muted">Best total cost (GBest) after each iteration.</p><svg class="svgw" id="cvSvg" height="220" role="img" aria-label="Convergence curve"></svg></div>
+    <div class="card"><h3>Cost breakdown: current stock vs PSO</h3><div id="bdBox" style="margin-top:8px"></div>
+      <div class="leg" style="margin-top:8px"><span><i style="background:var(--steel)"></i>Holding</span><span><i style="background:#8a96a0"></i>Stockout</span><span><i style="background:var(--red)"></i>Demand-factor penalty</span></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>PSO parameters</h3><div class="fields" id="parBox" style="margin-top:8px"></div><button id="parDef" style="margin-top:10px">Reset to report defaults</button></div>
+    <div class="card"><h3>Iteration log</h3><div class="scroll"><table id="logT"></table></div></div>
+  </div>
+</section>
+
+<!-- BATCH -->
+<section id="v-batch" hidden>
+  <div class="card">
+    <h2>Batch test on random records</h2>
+    <p class="small muted">Runs the full PSO on each record and checks it against the exact minimum. The cost is piecewise linear, so the exact minimum lies at a breakpoint (0, D, D_surge or the upper bound).</p>
+    <div class="row" style="margin-top:8px">
+      <div style="width:170px"><label for="bN">Records</label><select id="bN"><option>100</option><option>500</option><option selected>1000</option><option>5000</option><option>20000</option></select></div>
+      <div style="width:170px"><label for="bCat">Category</label><select id="bCat"></select></div>
+      <div style="width:120px"><label for="bSeed">Seed</label><input id="bSeed" type="number" value="42"></div>
+      <button class="pri" id="bGo" style="align-self:flex-end">Run batch</button>
+    </div>
+    <div class="prog" style="margin-top:12px"><i id="bProg"></i></div>
+    <div class="kpis" id="bK" style="margin-top:12px"></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Average results by risk level</h3><div id="bLv" style="margin-top:8px"></div></div>
+    <div class="card"><h3>Average results by category</h3><div id="bCt" style="margin-top:8px"></div></div>
+  </div>
+</section>
+
+<!-- SENSITIVITY -->
+<section id="v-sensitivity" hidden>
+  <div class="card">
+    <h2>Parameter sensitivity</h2>
+    <p class="small muted">Changes one parameter at a time and runs the five report scenarios × the number of runs. Other parameters stay at the values set in Optimise.</p>
+    <div class="row" style="margin-top:8px">
+      <div style="width:200px"><label for="sP">Parameter</label><select id="sP"><option value="n">Swarm size</option><option value="w">Inertia weight</option><option value="c">c1 = c2</option><option value="it">Iterations</option></select></div>
+      <div style="width:120px"><label for="sR">Runs each</label><input id="sR" type="number" value="10" min="1" max="50"></div>
+      <button class="pri" id="sGo" style="align-self:flex-end">Run sweep</button>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Mean iterations to converge</h3><div class="bars" id="sIt" style="margin-top:8px"></div></div>
+    <div class="card"><h3>Accuracy: mean gap to exact optimum</h3><div class="bars" id="sGap" style="margin-top:8px"></div><p class="small muted" id="sNote" style="margin-top:8px"></p></div>
+  </div>
+</section>
+
+<!-- FORMULA -->
+<section id="v-formula" hidden>
+  <div class="grid split">
+    <div class="card">
+      <h2>Fitness calculator</h2>
+      <p class="small muted">Type any situation and see every step of the fitness function, with the same numbers PSO uses.</p>
+      <div class="fields" style="margin-top:10px">
+        <div><label for="xD">Demand forecast D</label><input id="xD" type="number" value="138.75" step="0.01"></div>
+        <div><label for="xI">Inventory I</label><input id="xI" type="number" value="138.75" step="0.01"></div>
+        <div><label for="xPr">Promotion</label><select id="xPr"><option value="0">No (0)</option><option value="1" selected>Yes (1)</option></select></div>
+        <div><label for="xW">Weather</label><select id="xW"></select></div>
+        <div><label for="xSe">Season</label><select id="xSe"></select></div>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="xUse">Use selected record</button><button id="xOpt">Set I to the optimum</button></div>
+      <div class="steps" id="xSteps" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h3>Cost at every inventory level</h3>
+      <svg class="svgw" id="xSvg" height="260" role="img" aria-label="Total cost curve with the chosen inventory"></svg>
+      <div class="note" style="margin-top:10px">A higher R does not mean a bad day for business. It means a higher chance that demand goes above the forecast. The penalty only applies when stock is too low for that surge, so it pushes the store to prepare.</div>
+      <h3 style="margin-top:14px">Scores</h3>
+      <div class="scroll"><table><thead><tr><th>Factor</th><th>Scores</th></tr></thead><tbody>
+        <tr><td>Promotion</td><td>No 0 · Yes 1</td></tr><tr><td>Weather</td><td>Sunny 0 · Cloudy 0.33 · Rainy 0.67 · Snowy 1</td></tr><tr><td>Season</td><td>Spring 0 · Summer 0.33 · Autumn 0.67 · Winter 1</td></tr></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- CODE -->
+<section id="v-code" hidden>
+  <div class="card"><h2>Code map</h2><p class="small muted">The Python program retail_pso.py is the source of truth; this page runs the same steps in the browser. Key parts:</p></div>
+  <div class="grid g2" id="codeBox"></div>
+</section>
+</main>
+</div>
+<div id="tip" class="pd" role="tooltip"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gScreen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fa3e3"/><stop offset="1" stop-color="#1a3d6b"/></linearGradient>
+  <linearGradient id="gBag" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9b88f"/><stop offset="1" stop-color="#b98f62"/></linearGradient>
+  <linearGradient id="gChair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ea39b"/><stop offset="1" stop-color="#256f6a"/></linearGradient>
+  <linearGradient id="gShirt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a7fd0"/><stop offset="1" stop-color="#2c5596"/></linearGradient>
+  <radialGradient id="gBear" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#d99d63"/><stop offset="1" stop-color="#a86c3a"/></radialGradient>
+</defs></svg>
+
+<script src="data.js"></script>
+<script src="three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
+<script>
+{
+  /*
+   * RETAIL INVENTORY PSO: APPLICATION SCRIPT
+   *
+   *  1. Application configuration
+   *  2. General helper functions
+   *  3. Dataset loading and record lookup
+   *  4. Data preprocessing and demand-factor risk
+   *  5. PSO and cost parameters
+   *  6. Fitness function (total cost)
+   *  7. Search boundaries and exact optimum
+   *  8. Random number generator
+   *  9. Particle Swarm Optimization
+   * 10. Charts and shared display components
+   * 11. Overview screen
+   * 12. Dataset screen
+   * 13. Optimise screen
+   * 14. Batch test screen
+   * 15. Sensitivity screen
+   * 16. Formula screen
+   * 17. Code map screen
+   * 18. Product illustrations
+   * 19. Store shelf screen (flat view, tooltip, selected product)
+   * 20. Store shelf 3D rack (Three.js)
+   * 21. Navigation and redrawing
+   * 22. Application initialization
+   *
+   * Symbols used in the formulas (same as the report):
+   *   I = inventory level   D = demand forecast   R = demand-factor risk (0 to 1)
+   *   H = holding cost      S = stockout cost     P = penalty multiplier
+   *   a = surge rate (alpha)                      D_surge = D x (1 + a x R)
+   */
+
+  // ============================================================
+  // 1. APPLICATION CONFIGURATION
+  // ============================================================
+
+  // Risk scores, in the same order as DATASET.weathers and DATASET.seasons.
+  const WEATHER_SCORES = [0, 0.33, 0.67, 1]; // Sunny, Cloudy, Rainy, Snowy
+  const SEASON_SCORES = [0, 0.33, 0.67, 1]; // Spring, Summer, Autumn, Winter
+
+  const RISK_LEVELS = ['Low', 'Moderate', 'High'];
+  const LOW_RISK_LIMIT = 0.33;
+  const MODERATE_RISK_LIMIT = 0.66;
+
+  // Default values from the report. The short keys are also used by the page
+  // controls and by the settings saved in the browser, so do not rename them.
+  const DEFAULT_PARAMS = {
+    n: 30, // number of particles
+    it: 100, // maximum iterations
+    w: 0.7, // inertia weight
+    c1: 1.5, // cognitive coefficient (pull towards PBest)
+    c2: 1.5, // social coefficient (pull towards GBest)
+    H: 2, // holding cost per unit
+    S: 10, // stockout cost per unit
+    P: 10, // demand-factor penalty multiplier
+    a: 0.5, // demand surge rate (alpha)
+    seed: 42 // random seed
+  };
+
+  // Sliders on the Optimise screen: [key, label, minimum, maximum, step].
+  const PARAMETER_SLIDERS = [
+    ['n', 'Particles', 2, 100, 1],
+    ['it', 'Iterations', 10, 500, 10],
+    ['w', 'Inertia w', 0, 1.2, 0.05],
+    ['c1', 'Cognitive c1', 0, 3, 0.1],
+    ['c2', 'Social c2', 0, 3, 0.1],
+    ['H', 'Holding cost H', 0.5, 20, 0.5],
+    ['S', 'Stockout cost S', 1, 50, 1],
+    ['P', 'Penalty P', 0, 50, 1],
+    ['a', 'Surge rate α', 0, 1, 0.05],
+    ['seed', 'Random seed', 1, 9999, 1]
+  ];
+
+  // Search space and swarm limits.
+  const MIN_UPPER_BOUND = 500; // upper bound = max(500, 2 x D)
+  const MAX_VELOCITY_FRACTION = 0.2; // of the search range
+  const INITIAL_VELOCITY_FRACTION = 0.1; // of the search range
+  const CONVERGENCE_TOLERANCE = 0.01; // cost units from the final GBest
+
+  // The five report scenarios.
+  const SCENARIOS = [
+    {name: 'S1 Clothing', date: '2022-01-02', store: 'S004', product: 'P0016'},
+    {name: 'S2 Electronics', date: '2022-01-01', store: 'S001', product: 'P0009'},
+    {name: 'S3 Furniture', date: '2022-01-02', store: 'S002', product: 'P0002'},
+    {name: 'S4 Groceries', date: '2022-01-04', store: 'S002', product: 'P0010'},
+    {name: 'S5 Toys', date: '2022-01-01', store: 'S003', product: 'P0011'}
+  ];
+  const START_SCENARIO = SCENARIOS[3];
+  const OVERVIEW_SCENARIO = SCENARIOS[4];
+  const OVERVIEW_SEED = 7;
+  const OVERVIEW_FRAME_MS = 90;
+  const OVERVIEW_PAUSE_FRAMES = 25; // hold the last frame before replaying
+
+  const ROWS_PER_PAGE = 20;
+
+  const BATCH_CHUNK_SIZE = 250; // records per step, so the page stays responsive
+  const BATCH_BASE_SEED = 1000;
+  const EXACT_MATCH_GAP_PERCENT = 0.01;
+
+  const SWEEP_BASE_SEED = 500;
+  const SWEEP_SEED_STEP = 97; // separates the seeds of each scenario
+  const SWEEP_VALUES = {
+    n: [5, 10, 20, 30, 50],
+    w: [0.2, 0.4, 0.7, 0.9, 1.1],
+    c: [0.5, 1, 1.5, 2, 2.5], // c1 and c2 together
+    it: [10, 25, 50, 100, 200]
+  };
+
+  const STOCK_TOLERANCE = 0.5; // units; closer than this counts as "at optimal"
+  const INSTANT_SPEED = 999;
+  const LOG_INTERVAL = 10; // the iteration log shows every 10th iteration
+
+  const VIEWS = ['overview', 'dataset', 'shelf', 'optimise', 'batch', 'sensitivity', 'formula', 'code'];
+
+  const STORAGE_KEYS = {params: 'psoParams', record: 'psoRec'};
+
+  // ============================================================
+  // 2. GENERAL HELPER FUNCTIONS
+  // ============================================================
+
+  const byId = id => document.getElementById(id);
+
+  const HTML_ENTITIES = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+  const escapeHtml = text => String(text).replace(/[&<>"']/g, char => HTML_ENTITIES[char]);
+
+  const formatNumber = (value, digits = 2) =>
+    Number(value).toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits});
+
+  const clamp = (value, lower, upper) => Math.max(lower, Math.min(upper, value));
+
+  const average = values => values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
+
+  const yesNo = flag => (flag ? 'Yes' : 'No');
+
+  /** Saves a value in the browser. Ignored when storage is blocked (e.g. private mode). */
+  function saveToBrowser(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (error) {
+      // The app still works without saved settings.
+    }
+  }
+
+  // ============================================================
+  // 3. DATASET LOADING AND RECORD LOOKUP
+  // ============================================================
+
+  /*
+   * data.js stores the 73,100 records as columns: DATASET.inv[i] is the stock of record i.
+   *   d, s, p, c, w, se   index into dates, stores, products, cats, weathers, seasons
+   *   inv, dem            inventory level, demand forecast
+   *   promo, sold, price  promotion (0 or 1), units sold, price
+   */
+  const DATASET = window.RETAIL;
+  const DATASET_LOADED = Boolean(DATASET && DATASET.d);
+  const RECORD_COUNT = DATASET_LOADED ? DATASET.d.length : 0;
+
+  const createRecordKey = (dateIndex, storeIndex, productIndex) =>
+    dateIndex * 10000 + storeIndex * 100 + productIndex;
+
+  // Lookup table, so a record is found directly instead of searching every row.
+  const recordIndexByKey = new Map();
+  for (let i = 0; i < RECORD_COUNT; i++) {
+    recordIndexByKey.set(createRecordKey(DATASET.d[i], DATASET.s[i], DATASET.p[i]), i);
+  }
+
+  /** Returns the record index for a date, store and product, or undefined if there is none. */
+  function findRecordIndex(date, store, product) {
+    return recordIndexByKey.get(
+      createRecordKey(
+        DATASET.dates.indexOf(date),
+        DATASET.stores.indexOf(store),
+        DATASET.products.indexOf(product)
+      )
+    );
+  }
+
+  const findScenarioIndex = scenario => findRecordIndex(scenario.date, scenario.store, scenario.product);
+
+  // ============================================================
+  // 4. DATA PREPROCESSING AND DEMAND-FACTOR RISK
+  // ============================================================
+
+  /** Negative demand forecasts are treated as zero demand. */
+  const getDemand = index => Math.max(0, DATASET.dem[index]);
+
+  /** Risk R = (promotion + weather score + season score) / 3. */
+  const calculateRiskScore = (promotion, weatherIndex, seasonIndex) =>
+    (promotion + WEATHER_SCORES[weatherIndex] + SEASON_SCORES[seasonIndex]) / 3;
+
+  const getRecordRisk = index =>
+    calculateRiskScore(DATASET.promo[index], DATASET.w[index], DATASET.se[index]);
+
+  /** Converts the risk score R into Low, Moderate or High. */
+  function classifyRisk(riskScore) {
+    if (riskScore <= LOW_RISK_LIMIT) return 'Low';
+    if (riskScore <= MODERATE_RISK_LIMIT) return 'Moderate';
+    return 'High';
+  }
+
+  /** Collects one dataset row into a readable object. */
+  function getRecord(index) {
+    const risk = getRecordRisk(index);
+    return {
+      index,
+      date: DATASET.dates[DATASET.d[index]],
+      store: DATASET.stores[DATASET.s[index]],
+      product: DATASET.products[DATASET.p[index]],
+      category: DATASET.cats[DATASET.c[index]],
+      inventory: DATASET.inv[index],
+      demand: getDemand(index),
+      rawDemand: DATASET.dem[index],
+      promotion: DATASET.promo[index],
+      weather: DATASET.weathers[DATASET.w[index]],
+      season: DATASET.seasons[DATASET.se[index]],
+      risk,
+      riskLevel: classifyRisk(risk)
+    };
+  }
+
+  // ============================================================
+  // 5. PSO AND COST PARAMETERS
+  // ============================================================
+
+  /** Starts from the report defaults, then applies any values saved in this browser. */
+  function loadParameters() {
+    const loaded = {...DEFAULT_PARAMS};
+    try {
+      Object.assign(loaded, JSON.parse(localStorage.getItem(STORAGE_KEYS.params) || '{}'));
+    } catch (error) {
+      // Saved settings are unavailable or unreadable: keep the defaults.
+    }
+    return loaded;
+  }
+
+  let params = loadParameters();
+
+  const saveParameters = () => saveToBrowser(STORAGE_KEYS.params, JSON.stringify(params));
+
+  // ============================================================
+  // 6. FITNESS FUNCTION (TOTAL COST)
+  // ============================================================
+
+  /** Surge demand: D_surge = D x (1 + a x R). */
+  const calculateSurgeDemand = (demand, risk, costParams) => demand * (1 + costParams.a * risk);
+
+  /** Splits the cost of one inventory level into its three parts. */
+  function calculateCostBreakdown(inventory, demand, risk, costParams) {
+    const surgeDemand = calculateSurgeDemand(demand, risk, costParams);
+    return {
+      holding: inventory * costParams.H, // I x H
+      stockout: Math.max(0, demand - inventory) * costParams.S, // max(0, D - I) x S
+      penalty: risk * costParams.P * Math.max(0, surgeDemand - inventory) // R x P x max(0, D_surge - I)
+    };
+  }
+
+  const sumCosts = cost => cost.holding + cost.stockout + cost.penalty;
+
+  /** Fitness = holding + stockout + penalty. PSO searches for the lowest value. */
+  const calculateFitness = (inventory, demand, risk, costParams) =>
+    sumCosts(calculateCostBreakdown(inventory, demand, risk, costParams));
+
+  /** Cost saved by moving to the new stock level, as a percentage of the current cost. */
+  const calculateSavingPercent = (currentCost, newCost) => ((currentCost - newCost) / currentCost) * 100;
+
+  // ============================================================
+  // 7. SEARCH BOUNDARIES AND EXACT OPTIMUM
+  // ============================================================
+
+  /** Inventory search range: 0 to max(500, 2 x D). */
+  const getSearchBounds = demand => ({lower: 0, upper: Math.max(MIN_UPPER_BOUND, 2 * demand)});
+
+  /**
+   * Finds the true minimum cost, used as a benchmark for PSO.
+   * The cost is piecewise linear, so its minimum is always at a breakpoint:
+   * the lower bound, D, D_surge or the upper bound.
+   */
+  function findExactOptimum(demand, risk, costParams) {
+    const {lower, upper} = getSearchBounds(demand);
+    const surgeDemand = calculateSurgeDemand(demand, risk, costParams);
+    let best = {inventory: lower, cost: calculateFitness(lower, demand, risk, costParams)};
+
+    for (const inventory of [demand, surgeDemand, upper]) {
+      if (inventory < lower || inventory > upper) continue;
+      const cost = calculateFitness(inventory, demand, risk, costParams);
+      if (cost < best.cost) best = {inventory, cost};
+    }
+    return best;
+  }
+
+  /** How far a PSO cost is above the exact optimum, in percent. */
+  const calculateGapPercent = (psoCost, exactCost) =>
+    exactCost > 0 ? Math.max(0, ((psoCost - exactCost) / exactCost) * 100) : 0;
+
+  // ============================================================
+  // 8. RANDOM NUMBER GENERATOR
+  // ============================================================
+
+  /**
+   * Seeded generator (Mulberry32) returning numbers from 0 to just below 1.
+   * The same seed always gives the same sequence, so every PSO run can be repeated.
+   */
+  function createRandomGenerator(seed) {
+    let state = seed >>> 0;
+    return () => {
+      state |= 0;
+      state = (state + 0x6d2b79f5) | 0;
+      let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+      return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ============================================================
+  // 9. PARTICLE SWARM OPTIMIZATION
+  // ============================================================
+
+  /** Step 1: gives every particle a random inventory level and a small random velocity. */
+  function initializeSwarm(particleCount, bounds, random, evaluateCost) {
+    const range = bounds.upper - bounds.lower;
+    const swarm = {
+      positions: new Float64Array(particleCount),
+      velocities: new Float64Array(particleCount),
+      pbestPositions: new Float64Array(particleCount),
+      pbestCosts: new Float64Array(particleCount),
+      gbestPosition: 0,
+      gbestCost: 0
+    };
+
+    for (let i = 0; i < particleCount; i++) {
+      swarm.positions[i] = bounds.lower + random() * range;
+      swarm.velocities[i] = (random() * 2 - 1) * INITIAL_VELOCITY_FRACTION * range;
+      swarm.pbestPositions[i] = swarm.positions[i];
+      swarm.pbestCosts[i] = evaluateCost(swarm.positions[i]);
+    }
+
+    swarm.gbestPosition = swarm.pbestPositions[0];
+    swarm.gbestCost = swarm.pbestCosts[0];
+    updateGlobalBest(swarm);
+    return swarm;
+  }
+
+  /** Step 2: moves one particle. The velocity and the position are both kept within limits. */
+  function moveParticle(swarm, i, psoParams, bounds, maxVelocity, random) {
+    const position = swarm.positions[i];
+    const r1 = random();
+    const r2 = random();
+
+    const inertia = psoParams.w * swarm.velocities[i];
+    const cognitivePull = psoParams.c1 * r1 * (swarm.pbestPositions[i] - position);
+    const socialPull = psoParams.c2 * r2 * (swarm.gbestPosition - position);
+
+    swarm.velocities[i] = clamp(inertia + cognitivePull + socialPull, -maxVelocity, maxVelocity);
+    swarm.positions[i] = clamp(position + swarm.velocities[i], bounds.lower, bounds.upper);
+  }
+
+  /** Step 3: remembers the particle's own best position (PBest) if it has improved. */
+  function updatePersonalBest(swarm, i, evaluateCost) {
+    const cost = evaluateCost(swarm.positions[i]);
+    if (cost < swarm.pbestCosts[i]) {
+      swarm.pbestCosts[i] = cost;
+      swarm.pbestPositions[i] = swarm.positions[i];
+    }
+  }
+
+  /** Step 4: remembers the best position found by the whole swarm (GBest). */
+  function updateGlobalBest(swarm) {
+    for (let i = 0; i < swarm.pbestCosts.length; i++) {
+      if (swarm.pbestCosts[i] < swarm.gbestCost) {
+        swarm.gbestCost = swarm.pbestCosts[i];
+        swarm.gbestPosition = swarm.pbestPositions[i];
+      }
+    }
+  }
+
+  /** First iteration whose GBest cost is within the tolerance of the final GBest cost. */
+  function findConvergenceIteration(costHistory) {
+    const finalCost = costHistory[costHistory.length - 1];
+    const firstClose = costHistory.findIndex(cost => cost - finalCost <= CONVERGENCE_TOLERANCE);
+    return firstClose === -1 ? costHistory.length : firstClose + 1;
+  }
+
+  /** Copies the swarm's current state for the animation. */
+  const captureFrame = swarm => ({
+    positions: Array.from(swarm.positions),
+    gbestPosition: swarm.gbestPosition,
+    gbestCost: swarm.gbestCost
+  });
+
+  /**
+   * Runs PSO for one record and returns the best inventory level found.
+   * Set keepFrames to true only when the particles will be animated.
+   */
+  function runPSO(demand, risk, psoParams, seed, keepFrames) {
+    const random = createRandomGenerator(seed);
+    const bounds = getSearchBounds(demand);
+    const maxVelocity = MAX_VELOCITY_FRACTION * (bounds.upper - bounds.lower);
+    const evaluateCost = inventory => calculateFitness(inventory, demand, risk, psoParams);
+
+    const swarm = initializeSwarm(psoParams.n, bounds, random, evaluateCost);
+    const costHistory = [];
+    const frames = keepFrames ? [captureFrame(swarm)] : null;
+
+    for (let iteration = 0; iteration < psoParams.it; iteration++) {
+      for (let i = 0; i < psoParams.n; i++) {
+        moveParticle(swarm, i, psoParams, bounds, maxVelocity, random);
+        updatePersonalBest(swarm, i, evaluateCost);
+      }
+      updateGlobalBest(swarm);
+      costHistory.push(swarm.gbestCost);
+      if (keepFrames) frames.push(captureFrame(swarm));
+    }
+
+    return {
+      gbestPosition: swarm.gbestPosition,
+      gbestCost: swarm.gbestCost,
+      costHistory,
+      frames,
+      convergenceIteration: findConvergenceIteration(costHistory)
+    };
+  }
+
+  // ============================================================
+  // 10. CHARTS AND SHARED DISPLAY COMPONENTS
+  // ============================================================
+
+  const COST_CURVE_POINTS = 200;
+  const MARKER_LABEL_SPACING = 95; // pixels; closer labels move to another row
+
+  /** One horizontal grid line with its value on the left. */
+  const renderGridLine = (y, label, width, margin) =>
+    `<line x1="${margin.left}" x2="${width - margin.right}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${margin.left - 6}" y="${y + 4}" text-anchor="end">${label}</text>`;
+
+  /** Dashed vertical lines for the forecast, the surge demand and the current stock. */
+  function renderCurveMarkers(markers, bounds, toX, width, height, margin) {
+    const placedLabels = [];
+    let html = '';
+    markers.forEach(([inventory, label]) => {
+      if (inventory < bounds.lower || inventory > bounds.upper) return;
+      const x = toX(inventory);
+      let row = 0;
+      while (
+        placedLabels.some(placed => placed.row === row && Math.abs(placed.x - x) < MARKER_LABEL_SPACING)
+      ) {
+        row++;
+      }
+      placedLabels.push({x, row});
+
+      const labelX = Math.min(Math.max(x, margin.left + 40), width - margin.right - 40);
+      html += `<line x1="${x}" x2="${x}" y1="${margin.top - 4}" y2="${height - margin.bottom}" stroke="var(--steel)" stroke-dasharray="3 4" opacity=".6"/><text x="${labelX}" y="${12 + row * 14}" text-anchor="middle">${label}</text>`;
+    });
+    return html;
+  }
+
+  /**
+   * Draws total cost against inventory level.
+   * options: particles (inventory levels), highlighted (red dot), currentStock (marker line).
+   */
+  function drawCostCurve(svg, demand, risk, costParams, options) {
+    const width = svg.clientWidth || 600;
+    const height = +svg.getAttribute('height');
+    const margin = {left: 54, right: 12, top: 50, bottom: 32};
+    const bounds = getSearchBounds(demand);
+    const range = bounds.upper - bounds.lower;
+
+    const inventoryAt = k => bounds.lower + (range * k) / COST_CURVE_POINTS;
+    const costAt = inventory => calculateFitness(inventory, demand, risk, costParams);
+    const costs = [];
+    for (let k = 0; k <= COST_CURVE_POINTS; k++) costs.push(costAt(inventoryAt(k)));
+    const maxCost = Math.max(...costs) * 1.05;
+
+    const toX = inventory =>
+      margin.left + ((inventory - bounds.lower) / range) * (width - margin.left - margin.right);
+    const toY = cost =>
+      height - margin.bottom - (Math.min(cost, maxCost) / maxCost) * (height - margin.top - margin.bottom);
+
+    let html = '';
+    for (let k = 0; k <= 4; k++) {
+      const cost = (maxCost * k) / 4;
+      html += renderGridLine(toY(cost), formatNumber(cost, 0), width, margin);
+    }
+    for (let k = 0; k <= 4; k++) {
+      const inventory = bounds.lower + (range * k) / 4;
+      html += `<text x="${toX(inventory)}" y="${height - 10}" text-anchor="middle">${formatNumber(inventory, 0)}</text>`;
+    }
+    html += `<text x="${width - margin.right}" y="${height - 10 - 14}" text-anchor="end">Inventory I (units)</text>`;
+
+    const curvePoints = costs.map((cost, k) => `${toX(inventoryAt(k))},${toY(cost)}`).join(' ');
+    html += `<polyline fill="none" stroke="var(--mut)" stroke-width="2" points="${curvePoints}"/>`;
+
+    const markers = [
+      [demand, 'Forecast D'],
+      [calculateSurgeDemand(demand, risk, costParams), 'Surge D_surge']
+    ];
+    if (options.currentStock != null) markers.push([options.currentStock, 'Current stock']);
+    html += renderCurveMarkers(markers, bounds, toX, width, height, margin);
+
+    (options.particles || []).forEach(inventory => {
+      html += `<circle cx="${toX(inventory)}" cy="${toY(costAt(inventory))}" r="5" fill="var(--steel)" opacity=".75"/>`;
+    });
+    if (options.highlighted != null) {
+      html += `<circle cx="${toX(options.highlighted)}" cy="${toY(costAt(options.highlighted))}" r="8" fill="var(--red)" stroke="var(--pan)" stroke-width="2"/>`;
+    }
+
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.innerHTML = html;
+  }
+
+  /** Draws the GBest cost after each iteration. */
+  function drawConvergenceChart(svg, costHistory) {
+    const width = svg.clientWidth || 600;
+    const height = +svg.getAttribute('height');
+    const margin = {left: 64, right: 12, top: 12, bottom: 30};
+    if (!costHistory.length) {
+      svg.innerHTML = `<text x="${width / 2}" y="${height / 2}" text-anchor="middle">Run the swarm to see convergence</text>`;
+      return;
+    }
+
+    const firstCost = costHistory[0];
+    const finalCost = costHistory[costHistory.length - 1];
+    const axisMin = finalCost - (firstCost - finalCost) * 0.05 - 0.01;
+    const axisMax = firstCost + 0.01;
+    const lastIndex = Math.max(1, costHistory.length - 1);
+
+    const toX = k => margin.left + (k / lastIndex) * (width - margin.left - margin.right);
+    const toY = cost =>
+      height -
+      margin.bottom -
+      ((cost - axisMin) / (axisMax - axisMin)) * (height - margin.top - margin.bottom);
+
+    let html = '';
+    for (let k = 0; k <= 3; k++) {
+      const cost = axisMin + ((axisMax - axisMin) * k) / 3;
+      html += renderGridLine(toY(cost), formatNumber(cost, 1), width, margin);
+    }
+    html += `<text x="${margin.left}" y="${height - 8}">1</text><text x="${width - margin.right}" y="${height - 8}" text-anchor="end">Iteration ${costHistory.length}</text>`;
+    html += `<line x1="${margin.left}" x2="${width - margin.right}" y1="${toY(finalCost)}" y2="${toY(finalCost)}" stroke="var(--red)" stroke-dasharray="4 4"/>`;
+
+    const linePoints = costHistory.map((cost, k) => `${toX(k)},${toY(cost)}`).join(' ');
+    html += `<polyline fill="none" stroke="var(--steel)" stroke-width="2.5" points="${linePoints}"/>`;
+
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.innerHTML = html;
+  }
+
+  /** Horizontal bars. Each row is [label, value, value text, show in red]. */
+  const renderBars = (rows, maxValue) =>
+    rows
+      .map(
+        ([label, value, valueText, isRed]) =>
+          `<div class="bar"><span>${escapeHtml(label)}</span><i class="${isRed ? 'r' : ''}" style="width:${Math.max(1, (value / maxValue) * 100)}%"></i><em>${valueText}</em></div>`
+      )
+      .join('');
+
+  /** Summary boxes. Each card is [label, value, show in red]. */
+  const renderKpis = cards =>
+    cards
+      .map(
+        ([label, value, isHighlighted]) =>
+          `<div class="kpi${isHighlighted ? ' hot' : ''}"><small>${label}</small><b>${value}</b></div>`
+      )
+      .join('');
+
+  /** Filter options that use the position as the value, with an "All" choice first. */
+  const renderFilterOptions = names =>
+    '<option value="">All</option>' +
+    names.map((name, k) => `<option value="${k}">${escapeHtml(name)}</option>`).join('');
+
+  /** Plain options that use the name itself as the value. */
+  const renderNameOptions = names => names.map(name => `<option>${escapeHtml(name)}</option>`).join('');
+
+  /** Options showing each factor's risk score, with the third choice selected at first. */
+  const renderScoreOptions = (names, scores) =>
+    names
+      .map(
+        (name, k) =>
+          `<option value="${k}"${k === 2 ? ' selected' : ''}>${escapeHtml(name)} (${scores[k]})</option>`
+      )
+      .join('');
+
+  // ============================================================
+  // 11. OVERVIEW SCREEN
+  // ============================================================
+
+  let overviewDemo = null; // {record, result}
+  let overviewFrame = 0;
+
+  /** Totals for the overview boxes, category bars and risk bars. */
+  function summarizeDataset() {
+    const summary = {
+      totalInventory: 0,
+      totalDemand: 0,
+      byCategory: DATASET.cats.map(() => ({inventory: 0, demand: 0, count: 0})),
+      byRiskLevel: {Low: 0, Moderate: 0, High: 0}
+    };
+    for (let i = 0; i < RECORD_COUNT; i++) {
+      const inventory = DATASET.inv[i];
+      const demand = getDemand(i);
+      const category = summary.byCategory[DATASET.c[i]];
+      summary.totalInventory += inventory;
+      summary.totalDemand += demand;
+      category.inventory += inventory;
+      category.demand += demand;
+      category.count++;
+      summary.byRiskLevel[classifyRisk(getRecordRisk(i))]++;
+    }
+    return summary;
+  }
+
+  function renderOverviewSummary() {
+    const summary = summarizeDataset();
+    byId('ovK').innerHTML = renderKpis([
+      ['Records', RECORD_COUNT.toLocaleString()],
+      ['Stores · products', `${DATASET.stores.length} · ${DATASET.products.length}`],
+      ['Avg stock held', formatNumber(summary.totalInventory / RECORD_COUNT, 0)],
+      ['Avg forecast demand', formatNumber(summary.totalDemand / RECORD_COUNT, 0), true]
+    ]);
+
+    const maxStock = Math.max(...summary.byCategory.map(category => category.inventory / category.count));
+    byId('ovCat').innerHTML = DATASET.cats
+      .map((name, k) => {
+        const {inventory, demand, count} = summary.byCategory[k];
+        const rows = [
+          [name + ' stock', inventory / count, formatNumber(inventory / count, 0)],
+          [name + ' demand', demand / count, formatNumber(demand / count, 0), true]
+        ];
+        return renderBars(rows, maxStock);
+      })
+      .join('');
+
+    const riskRows = RISK_LEVELS.map(level => {
+      const count = summary.byRiskLevel[level];
+      return [level, count, count.toLocaleString(), level === 'High'];
+    });
+    byId('ovRisk').innerHTML = renderBars(riskRows, Math.max(...Object.values(summary.byRiskLevel)));
+  }
+
+  /** Runs one scenario with the default parameters and replays it in a loop. */
+  function startOverviewDemo() {
+    const record = getRecord(findScenarioIndex(OVERVIEW_SCENARIO));
+    const result = runPSO(record.demand, record.risk, DEFAULT_PARAMS, OVERVIEW_SEED, true);
+    overviewDemo = {record, result};
+
+    byId('ovTxt').textContent =
+      `Demand ${formatNumber(record.demand)} · promotion, ${record.weather.toLowerCase()}, ${record.season.toLowerCase()} → R = ${formatNumber(record.risk)}. ` +
+      `The swarm settles at ${formatNumber(result.gbestPosition)} units (cost ${formatNumber(result.gbestCost)}) instead of the ${record.inventory} units held.`;
+
+    setInterval(() => {
+      if (byId('v-overview').hidden) return;
+      overviewFrame = (overviewFrame + 1) % (result.frames.length + OVERVIEW_PAUSE_FRAMES);
+      drawOverviewDemo();
+    }, OVERVIEW_FRAME_MS);
+  }
+
+  function drawOverviewDemo() {
+    if (!overviewDemo) return;
+    const {record, result} = overviewDemo;
+    const iteration = Math.min(overviewFrame, result.frames.length - 1);
+    const frame = result.frames[iteration];
+    drawCostCurve(byId('ovSvg'), record.demand, record.risk, DEFAULT_PARAMS, {
+      particles: frame.positions,
+      highlighted: frame.gbestPosition,
+      currentStock: record.inventory
+    });
+    byId('ovIt').textContent = `Iteration ${iteration} · GBest ${formatNumber(frame.gbestPosition)} units`;
+  }
+
+  // ============================================================
+  // 12. DATASET SCREEN
+  // ============================================================
+
+  // Each drop-down filter and the dataset column it checks.
+  const DATASET_FILTERS = [
+    ['fStore', 's'],
+    ['fCat', 'c'],
+    ['fProd', 'p'],
+    ['fW', 'w'],
+    ['fSe', 'se'],
+    ['fPr', 'promo']
+  ];
+
+  let matchingRecords = []; // record indexes that pass the filters
+  let datasetPage = 0;
+  let datasetSurgeRate = null; // surge rate used in the "Below surge demand" box
+
+  /** Finds the matching records and updates the summary boxes and the table. */
+  function applyDatasetFilters(keepPage = false) {
+    const activeFilters = DATASET_FILTERS.filter(([id]) => byId(id).value !== '').map(([id, column]) => ({
+      values: DATASET[column],
+      wanted: +byId(id).value
+    }));
+    const riskLevel = byId('fLv').value;
+    let totalInventory = 0;
+    let totalDemand = 0;
+    let belowSurgeCount = 0;
+
+    matchingRecords = [];
+    for (let i = 0; i < RECORD_COUNT; i++) {
+      if (activeFilters.some(filter => filter.values[i] !== filter.wanted)) continue;
+      const risk = getRecordRisk(i);
+      if (riskLevel && classifyRisk(risk) !== riskLevel) continue;
+
+      const demand = getDemand(i);
+      matchingRecords.push(i);
+      totalInventory += DATASET.inv[i];
+      totalDemand += demand;
+      if (DATASET.inv[i] < calculateSurgeDemand(demand, risk, params)) belowSurgeCount++;
+    }
+    datasetSurgeRate = params.a;
+
+    const count = matchingRecords.length || 1; // avoids dividing by zero
+    byId('dsK').innerHTML = renderKpis([
+      ['Matching records', matchingRecords.length.toLocaleString()],
+      ['Avg stock', formatNumber(totalInventory / count, 1)],
+      ['Avg forecast', formatNumber(totalDemand / count, 1)],
+      ['Below surge demand', formatNumber((belowSurgeCount / count) * 100, 1) + '%', true]
+    ]);
+    if (!keepPage) datasetPage = 0;
+    drawDatasetTable();
+  }
+
+  /** Recalculates the summary if the surge rate was changed on the Optimise screen. */
+  function refreshDatasetIfSurgeRateChanged() {
+    if (datasetSurgeRate !== params.a) applyDatasetFilters(true);
+  }
+
+  function renderDatasetRow(index) {
+    const record = getRecord(index);
+    return (
+      `<tr><td>${escapeHtml(record.date)}</td><td>${escapeHtml(record.store)}</td><td>${escapeHtml(record.product)}</td><td>${escapeHtml(record.category)}</td>` +
+      `<td class="num">${record.inventory}</td><td class="num">${formatNumber(record.rawDemand)}</td><td>${yesNo(record.promotion)}</td>` +
+      `<td>${escapeHtml(record.weather)}</td><td>${escapeHtml(record.season)}</td><td class="num">${formatNumber(record.risk)}</td>` +
+      `<td><span class="tag ${record.riskLevel}">${record.riskLevel}</span></td><td><button data-i="${index}">Optimise</button></td></tr>`
+    );
+  }
+
+  /** Draws only the current page, so the table stays fast with 73,100 records. */
+  function drawDatasetTable() {
+    const pageCount = Math.max(1, Math.ceil(matchingRecords.length / ROWS_PER_PAGE));
+    datasetPage = clamp(datasetPage, 0, pageCount - 1);
+    const firstRow = datasetPage * ROWS_PER_PAGE;
+    const rows = matchingRecords
+      .slice(firstRow, firstRow + ROWS_PER_PAGE)
+      .map(renderDatasetRow)
+      .join('');
+
+    byId('dsT').innerHTML =
+      '<thead><tr><th>Date</th><th>Store</th><th>Product</th><th>Category</th><th class="num">Stock</th><th class="num">Forecast</th>' +
+      '<th>Promo</th><th>Weather</th><th>Season</th><th class="num">R</th><th>Level</th><th></th></tr></thead>' +
+      `<tbody>${rows}</tbody>`;
+    byId('dsPg').textContent = `Page ${datasetPage + 1} of ${pageCount.toLocaleString()}`;
+  }
+
+  // ============================================================
+  // 13. OPTIMISE SCREEN
+  // ============================================================
+
+  let currentRecord = null; // the record being optimised
+  let currentRun = null; // the PSO result for that record
+  let currentFrame = 0; // the iteration shown on screen
+  let isPlaying = false;
+  let lastFrameTime = 0;
+
+  // ---------- Parameters ----------
+
+  function renderParameterSliders() {
+    byId('parBox').innerHTML = PARAMETER_SLIDERS.map(
+      ([key, label, min, max, step]) =>
+        `<div><label for="p_${key}">${label}: <b id="pv_${key}">${params[key]}</b></label><input type="range" id="p_${key}" min="${min}" max="${max}" step="${step}" value="${params[key]}"></div>`
+    ).join('');
+    PARAMETER_SLIDERS.forEach(([key]) => {
+      byId('p_' + key).addEventListener('input', event => changeParameter(key, +event.target.value));
+    });
+  }
+
+  function changeParameter(key, value) {
+    params[key] = value;
+    byId('pv_' + key).textContent = value;
+    saveParameters();
+    renderRecordDetails();
+    resetRun();
+    updateFormulaScreen();
+  }
+
+  function resetParameters() {
+    params = {...DEFAULT_PARAMS};
+    saveParameters();
+    renderParameterSliders();
+    selectRecord(currentRecord.index);
+  }
+
+  // ---------- Record selection ----------
+
+  /** Makes a record the current one on every screen and prepares its PSO run. */
+  function selectRecord(index) {
+    currentRecord = getRecord(index);
+    const {store, product, category, date, risk, riskLevel} = currentRecord;
+
+    byId('rStore').value = store;
+    byId('rProd').value = product;
+    byId('rDate').value = date;
+    byId('shStore').value = store;
+    byId('shDate').value = date;
+    byId('hdrRec').innerHTML =
+      `<b>${escapeHtml(store)} · ${escapeHtml(product)}</b> ${escapeHtml(category)} · ${escapeHtml(date)} · R ${formatNumber(risk)} (${riskLevel})`;
+
+    renderRecordDetails();
+    saveToBrowser(STORAGE_KEYS.record, String(index));
+    resetRun();
+    updateFormulaScreen();
+  }
+
+  function openInOptimise(index) {
+    selectRecord(index);
+    location.hash = '#optimise';
+  }
+
+  function selectRecordFromInputs() {
+    const index = findRecordIndex(byId('rDate').value, byId('rStore').value, byId('rProd').value);
+    if (index != null) selectRecord(index);
+  }
+
+  function renderRecordDetails() {
+    if (!currentRecord) return;
+    const {index, category, demand, rawDemand, inventory, promotion, weather, season, risk, riskLevel} =
+      currentRecord;
+    const weatherScore = WEATHER_SCORES[DATASET.w[index]];
+    const seasonScore = SEASON_SCORES[DATASET.se[index]];
+    const surgeDemand = calculateSurgeDemand(demand, risk, params);
+
+    const details = [
+      [
+        'Category',
+        `<svg class="recart" viewBox="0 0 100 90" aria-hidden="true">${CATEGORY_ART[category] || ''}</svg>${escapeHtml(category)}`
+      ],
+      ['Demand forecast D', formatNumber(demand) + (rawDemand < 0 ? ' (negative forecast set to 0)' : '')],
+      ['Current stock', inventory],
+      [
+        'Promotion · weather · season',
+        `${yesNo(promotion)} · ${escapeHtml(weather)} · ${escapeHtml(season)}`
+      ],
+      [
+        'Risk R',
+        `(${promotion} + ${weatherScore} + ${seasonScore}) ÷ 3 = <b>${formatNumber(risk)}</b> (${riskLevel})`
+      ],
+      [
+        'Surge demand D_surge',
+        `${formatNumber(demand)} × (1 + ${params.a} × ${formatNumber(risk)}) = <b>${formatNumber(surgeDemand)}</b>`
+      ]
+    ];
+    byId('recBox').innerHTML = details
+      .map(([label, value]) => `<div><span class="muted">${label}</span><br>${value}</div>`)
+      .join('');
+  }
+
+  // ---------- Playback ----------
+
+  const lastFrameIndex = () => currentRun.frames.length - 1;
+
+  function setPlaying(playing) {
+    isPlaying = playing;
+    byId('bRun').textContent = playing ? 'Pause' : 'Run';
+  }
+
+  /** Calculates the whole PSO run at once. The animation then replays its saved frames. */
+  function resetRun() {
+    setPlaying(false);
+    currentRun = currentRecord
+      ? runPSO(currentRecord.demand, currentRecord.risk, params, params.seed, true)
+      : null;
+    currentFrame = 0;
+    drawOptimiseScreen();
+  }
+
+  function togglePlayback() {
+    if (!currentRun) return;
+    if (isPlaying) {
+      setPlaying(false);
+      return;
+    }
+    if (currentFrame >= lastFrameIndex()) currentFrame = 0;
+    setPlaying(true);
+    lastFrameTime = 0;
+    requestAnimationFrame(playNextFrame);
+  }
+
+  function playNextFrame(timestamp) {
+    if (!isPlaying) return;
+    const framesPerSecond = +byId('spd').value;
+    if (framesPerSecond >= INSTANT_SPEED) {
+      currentFrame = lastFrameIndex();
+    } else if (timestamp - lastFrameTime > 1000 / framesPerSecond) {
+      currentFrame++;
+      lastFrameTime = timestamp;
+    }
+    if (currentFrame >= lastFrameIndex()) {
+      currentFrame = lastFrameIndex();
+      setPlaying(false);
+    }
+    drawOptimiseScreen();
+    if (isPlaying) requestAnimationFrame(playNextFrame);
+  }
+
+  function stepOneIteration() {
+    if (!currentRun) return;
+    setPlaying(false);
+    currentFrame = Math.min(currentFrame + 1, lastFrameIndex());
+    drawOptimiseScreen();
+  }
+
+  function runFromHeader() {
+    location.hash = '#optimise';
+    currentFrame = 0;
+    isPlaying = false;
+    togglePlayback();
+  }
+
+  // ---------- Results ----------
+
+  /** Redraws every result on the screen for the iteration being shown. */
+  function drawOptimiseScreen() {
+    if (!currentRecord || !currentRun || byId('v-optimise').hidden) return;
+    const {demand, risk, inventory} = currentRecord;
+    const frame = currentRun.frames[currentFrame];
+
+    drawCostCurve(byId('swSvg'), demand, risk, params, {
+      particles: frame.positions,
+      highlighted: frame.gbestPosition,
+      currentStock: inventory
+    });
+    drawConvergenceChart(byId('cvSvg'), currentRun.costHistory.slice(0, currentFrame));
+    renderOptimiseKpis(frame);
+    renderCostComparison(frame);
+    renderIterationLog();
+  }
+
+  function renderOptimiseKpis(frame) {
+    const {demand, risk, inventory} = currentRecord;
+    const exactOptimum = findExactOptimum(demand, risk, params);
+    const currentCost = calculateFitness(inventory, demand, risk, params);
+    const isFinished = currentFrame === lastFrameIndex();
+    const saving = isFinished
+      ? formatNumber(calculateSavingPercent(currentCost, frame.gbestCost), 1) + '%'
+      : '…';
+
+    byId('opK').innerHTML = renderKpis([
+      ['Iteration', `${currentFrame} / ${params.it}`],
+      ['GBest inventory', formatNumber(frame.gbestPosition)],
+      ['GBest cost', formatNumber(frame.gbestCost), true],
+      ['Current stock cost', formatNumber(currentCost)],
+      ['Saving vs current', saving],
+      ['Exact optimum', `${formatNumber(exactOptimum.inventory)} · ${formatNumber(exactOptimum.cost)}`]
+    ]);
+  }
+
+  /** One stacked bar showing the holding, stockout and penalty shares of a cost. */
+  function renderCostBar(title, cost, maxTotal) {
+    const total = sumCosts(cost);
+    const segment = (value, color, name) =>
+      `<div style="width:${(value / (total || 1)) * 100}%;background:${color}" title="${name} ${formatNumber(value)}"></div>`;
+    return (
+      `<div style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><span>${title}</span><b>${formatNumber(total)}</b></div>` +
+      `<div class="stackbar" style="width:${(total / maxTotal) * 100}%">` +
+      segment(cost.holding, 'var(--steel)', 'Holding') +
+      segment(cost.stockout, '#8a96a0', 'Stockout') +
+      segment(cost.penalty, 'var(--red)', 'Penalty') +
+      `</div><div class="small muted">Holding ${formatNumber(cost.holding)} · stockout ${formatNumber(cost.stockout)} · penalty ${formatNumber(cost.penalty)}</div></div>`
+    );
+  }
+
+  function renderCostComparison(frame) {
+    const {demand, risk, inventory} = currentRecord;
+    const currentCost = calculateCostBreakdown(inventory, demand, risk, params);
+    const psoCost = calculateCostBreakdown(frame.gbestPosition, demand, risk, params);
+    const maxTotal = Math.max(sumCosts(currentCost), sumCosts(psoCost)) || 1;
+    byId('bdBox').innerHTML =
+      renderCostBar(`Current stock (${inventory} units)`, currentCost, maxTotal) +
+      renderCostBar(`PSO GBest (${formatNumber(frame.gbestPosition)} units)`, psoCost, maxTotal);
+  }
+
+  function renderIterationLog() {
+    let rows = '';
+    for (let k = 0; k <= currentFrame; k++) {
+      if (k % LOG_INTERVAL !== 0 && k !== currentFrame) continue;
+      const {gbestPosition, gbestCost} = currentRun.frames[k];
+      rows += `<tr><td class="num">${k}</td><td class="num">${formatNumber(gbestPosition)}</td><td class="num">${formatNumber(gbestCost)}</td></tr>`;
+    }
+    byId('logT').innerHTML =
+      `<thead><tr><th class="num">Iteration</th><th class="num">GBest inventory</th><th class="num">GBest cost</th></tr></thead><tbody>${rows}</tbody>`;
+  }
+
+  // ============================================================
+  // 14. BATCH TEST SCREEN
+  // ============================================================
+
+  let batchResults = null;
+  let isBatchRunning = false;
+
+  /** Picks random records with a seeded Fisher-Yates shuffle, so a sample can be repeated. */
+  function sampleRecords(sampleSize, categoryFilter, seed) {
+    const random = createRandomGenerator(seed);
+    const pool = [];
+    for (let i = 0; i < RECORD_COUNT; i++) {
+      if (categoryFilter === '' || DATASET.c[i] === +categoryFilter) pool.push(i);
+    }
+    for (let k = pool.length - 1; k > 0; k--) {
+      const j = Math.floor(random() * (k + 1));
+      [pool[k], pool[j]] = [pool[j], pool[k]];
+    }
+    return pool.slice(0, sampleSize);
+  }
+
+  /** Runs PSO on one record and compares it with the exact optimum and the current stock. */
+  function evaluateBatchRecord(index, seed) {
+    const record = getRecord(index);
+    const {demand, risk, inventory} = record;
+    const result = runPSO(demand, risk, params, seed, false);
+    const exactOptimum = findExactOptimum(demand, risk, params);
+    const currentCost = calculateFitness(inventory, demand, risk, params);
+    return {
+      record,
+      convergenceIteration: result.convergenceIteration,
+      gapPercent: calculateGapPercent(result.gbestCost, exactOptimum.cost),
+      savingPercent: currentCost > 0 ? calculateSavingPercent(currentCost, result.gbestCost) : 0,
+      isOverstocked: inventory > result.gbestPosition
+    };
+  }
+
+  /** Works through the sample in small chunks so the page can update between them. */
+  function runBatchTest() {
+    if (isBatchRunning) return;
+    isBatchRunning = true;
+    byId('bGo').disabled = true;
+
+    const sample = sampleRecords(+byId('bN').value, byId('bCat').value, +byId('bSeed').value || 1);
+    const results = [];
+
+    const processChunk = () => {
+      const chunkEnd = Math.min(sample.length, results.length + BATCH_CHUNK_SIZE);
+      while (results.length < chunkEnd) {
+        const position = results.length;
+        results.push(evaluateBatchRecord(sample[position], BATCH_BASE_SEED + position));
+      }
+      byId('bProg').style.width = (results.length / sample.length) * 100 + '%';
+
+      if (results.length < sample.length) {
+        setTimeout(processChunk, 0);
+        return;
+      }
+      batchResults = results;
+      isBatchRunning = false;
+      byId('bGo').disabled = false;
+      drawBatchResults();
+    };
+    setTimeout(processChunk, 0);
+  }
+
+  /** Average saving and convergence for each group (risk level or category). */
+  function summarizeBatchGroups(groupNames, getGroupName) {
+    return groupNames.map(name => {
+      const group = batchResults.filter(result => getGroupName(result.record) === name);
+      return {
+        name,
+        count: group.length,
+        saving: average(group.map(result => result.savingPercent)),
+        iterations: average(group.map(result => result.convergenceIteration))
+      };
+    });
+  }
+
+  function renderBatchGroups(groups) {
+    const tableRows = groups
+      .map(
+        group =>
+          `<tr><td>${escapeHtml(group.name)}</td><td class="num">${group.count}</td><td class="num">${formatNumber(group.saving, 1)}%</td><td class="num">${formatNumber(group.iterations, 1)}</td></tr>`
+      )
+      .join('');
+    const barRows = groups.map(group => [group.name, group.saving, formatNumber(group.saving, 1) + '%']);
+    const maxSaving = Math.max(1, ...groups.map(group => group.saving));
+    return (
+      '<div class="scroll"><table><thead><tr><th>Group</th><th class="num">Records</th><th class="num">Avg saving</th><th class="num">Avg iterations</th></tr></thead>' +
+      `<tbody>${tableRows}</tbody></table></div><div class="bars" style="margin-top:10px">${renderBars(barRows, maxSaving)}</div>` +
+      '<p class="small muted" style="margin-top:6px">Bars: average cost saving.</p>'
+    );
+  }
+
+  function drawBatchResults() {
+    if (!batchResults || byId('v-batch').hidden) return;
+    const percentOfBatch = condition => (batchResults.filter(condition).length / batchResults.length) * 100;
+    const averageSaving = average(batchResults.map(result => result.savingPercent));
+    const averageIterations = average(batchResults.map(result => result.convergenceIteration));
+    const matchedPercent = percentOfBatch(result => result.gapPercent < EXACT_MATCH_GAP_PERCENT);
+    const overstockedPercent = percentOfBatch(result => result.isOverstocked);
+
+    byId('bK').innerHTML = renderKpis([
+      ['Records tested', batchResults.length.toLocaleString()],
+      ['Avg cost saving', formatNumber(averageSaving, 1) + '%', true],
+      ['Within 0.01% of exact', formatNumber(matchedPercent, 1) + '%'],
+      ['Avg iterations to converge', formatNumber(averageIterations, 1)],
+      ['Overstocked today', formatNumber(overstockedPercent, 1) + '%']
+    ]);
+    byId('bLv').innerHTML = renderBatchGroups(summarizeBatchGroups(RISK_LEVELS, record => record.riskLevel));
+    byId('bCt').innerHTML = renderBatchGroups(summarizeBatchGroups(DATASET.cats, record => record.category));
+  }
+
+  // ============================================================
+  // 15. SENSITIVITY SCREEN
+  // ============================================================
+
+  /** Copies the current parameters and changes one of them ("c" sets c1 and c2 together). */
+  function withParameter(key, value) {
+    return key === 'c' ? {...params, c1: value, c2: value} : {...params, [key]: value};
+  }
+
+  /** Runs every scenario several times with one parameter value and averages the results. */
+  function evaluateSweepValue(key, value, records, runsPerScenario) {
+    const sweepParams = withParameter(key, value);
+    let totalIterations = 0;
+    let totalGap = 0;
+    let maxGap = 0;
+
+    records.forEach(({demand, risk}, scenarioIndex) => {
+      const exactOptimum = findExactOptimum(demand, risk, sweepParams);
+      for (let k = 0; k < runsPerScenario; k++) {
+        const seed = SWEEP_BASE_SEED + scenarioIndex * SWEEP_SEED_STEP + k;
+        const result = runPSO(demand, risk, sweepParams, seed, false);
+        const gap = calculateGapPercent(result.gbestCost, exactOptimum.cost);
+        totalIterations += result.convergenceIteration;
+        totalGap += gap;
+        maxGap = Math.max(maxGap, gap);
+      }
+    });
+
+    const runCount = records.length * runsPerScenario;
+    return {
+      value,
+      averageIterations: totalIterations / runCount,
+      averageGap: totalGap / runCount,
+      maxGap
+    };
+  }
+
+  function runSensitivitySweep() {
+    const parameterSelect = byId('sP');
+    const key = parameterSelect.value;
+    const label = parameterSelect.selectedOptions[0].textContent;
+    const runsPerScenario = clamp(+byId('sR').value || 10, 1, 50);
+    const records = SCENARIOS.map(scenario => getRecord(findScenarioIndex(scenario)));
+    const results = SWEEP_VALUES[key].map(value => evaluateSweepValue(key, value, records, runsPerScenario));
+
+    byId('sIt').innerHTML = renderBars(
+      results.map(result => [
+        `${label} ${result.value}`,
+        result.averageIterations,
+        formatNumber(result.averageIterations, 1)
+      ]),
+      Math.max(...results.map(result => result.averageIterations))
+    );
+    byId('sGap').innerHTML = renderBars(
+      results.map(result => [
+        `${label} ${result.value}`,
+        result.averageGap,
+        formatNumber(result.averageGap, 4) + '%',
+        result.averageGap > 0.001
+      ]),
+      Math.max(0.0001, ...results.map(result => result.averageGap))
+    );
+
+    const worst = results.reduce((a, b) => (b.maxGap > a.maxGap ? b : a));
+    byId('sNote').textContent =
+      `${records.length} scenarios × ${runsPerScenario} runs per value. Largest single gap: ${formatNumber(worst.maxGap, 4)}% at ${label} = ${worst.value}.`;
+  }
+
+  // ============================================================
+  // 16. FORMULA SCREEN
+  // ============================================================
+
+  /** Reads the calculator inputs. Negative demand and inventory are treated as zero. */
+  function readFormulaInputs() {
+    const promotion = +byId('xPr').value;
+    const weatherIndex = +byId('xW').value;
+    const seasonIndex = +byId('xSe').value;
+    return {
+      demand: Math.max(0, +byId('xD').value || 0),
+      inventory: Math.max(0, +byId('xI').value || 0),
+      promotion,
+      weatherIndex,
+      seasonIndex,
+      risk: calculateRiskScore(promotion, weatherIndex, seasonIndex)
+    };
+  }
+
+  /** Explains when holding stock above D is cheaper than paying the penalty. */
+  function describeExtraStockRule() {
+    if (params.P === 0) return 'With P = 0 there is no penalty, so extra stock above D is never worth it.';
+    return `Extra stock above D is worth it only when R × P > H, i.e. R > ${formatNumber(params.H / params.P)}.`;
+  }
+
+  /** Shows every step of the fitness function for the values typed in. */
+  function updateFormulaScreen() {
+    const {demand, inventory, promotion, weatherIndex, seasonIndex, risk} = readFormulaInputs();
+    const surgeDemand = calculateSurgeDemand(demand, risk, params);
+    const cost = calculateCostBreakdown(inventory, demand, risk, params);
+    const exactOptimum = findExactOptimum(demand, risk, params);
+
+    // Short text versions of the numbers used in the steps below.
+    const D = formatNumber(demand);
+    const I = formatNumber(inventory);
+    const R = formatNumber(risk);
+    const holding = formatNumber(cost.holding);
+    const stockout = formatNumber(cost.stockout);
+    const penalty = formatNumber(cost.penalty);
+
+    const stockoutStep =
+      demand > inventory
+        ? `(D − I) × S = (${D} − ${I}) × ${params.S} = <b>${stockout}</b>`
+        : 'I ≥ D, so <b>0</b>';
+    const penaltyStep =
+      surgeDemand > inventory
+        ? `R × P × (D_surge − I) = ${R} × ${params.P} × ${formatNumber(surgeDemand - inventory)} = <b>${penalty}</b>`
+        : 'I ≥ D_surge, so <b>0</b>';
+
+    byId('xSteps').innerHTML = [
+      `<b>1. Risk</b> R = (${promotion} + ${WEATHER_SCORES[weatherIndex]} + ${SEASON_SCORES[seasonIndex]}) ÷ 3 = <b>${R}</b> (${classifyRisk(risk)})`,
+      `<b>2. Surge demand</b> D_surge = ${D} × (1 + ${params.a} × ${R}) = ${D} × ${formatNumber(1 + params.a * risk, 4)} = <b>${formatNumber(surgeDemand)}</b>`,
+      `<b>3. Holding</b> I × H = ${I} × ${params.H} = <b>${holding}</b>`,
+      `<b>4. Stockout</b> ${stockoutStep}`,
+      `<b>5. Penalty</b> ${penaltyStep}`,
+      `<b>Fitness</b> ${holding} + ${stockout} + ${penalty} = <b>${formatNumber(sumCosts(cost))}</b>`,
+      `<span class="muted">Lowest possible: I = ${formatNumber(exactOptimum.inventory)} with fitness ${formatNumber(exactOptimum.cost)}. ${describeExtraStockRule()}</span>`
+    ]
+      .map(step => `<div>${step}</div>`)
+      .join('');
+    drawCostCurve(byId('xSvg'), demand, risk, params, {highlighted: inventory});
+  }
+
+  function useSelectedRecordInFormula() {
+    if (!currentRecord) return;
+    byId('xD').value = currentRecord.demand.toFixed(2);
+    byId('xI').value = currentRecord.inventory;
+    byId('xPr').value = currentRecord.promotion;
+    byId('xW').value = DATASET.w[currentRecord.index];
+    byId('xSe').value = DATASET.se[currentRecord.index];
+    updateFormulaScreen();
+  }
+
+  function setFormulaToOptimum() {
+    const {demand, risk} = readFormulaInputs();
+    byId('xI').value = findExactOptimum(demand, risk, params).inventory.toFixed(2);
+    updateFormulaScreen();
+  }
+
+  // ============================================================
+  // 17. CODE MAP SCREEN
+  // ============================================================
+
+  // Python extracts shown on the screen: [title, code].
+  const CODE_EXTRACTS = [
+    [
+      'Demand-factor scores and risk R',
+      `WEATHER_SCORE = {"Sunny": 0.00, "Cloudy": 0.33, "Rainy": 0.67, "Snowy": 1.00}
+SEASON_SCORE = {"Spring": 0.00, "Summer": 0.33, "Autumn": 0.67, "Winter": 1.00}
+
+df["Demand"] = df["Demand Forecast"].clip(lower=0)
+df["Risk"] = (df["Holiday/Promotion"]
+              + df["Weather Condition"].map(WEATHER_SCORE)
+              + df["Seasonality"].map(SEASON_SCORE)) / 3`
+    ],
+    [
+      'Fitness function (total cost)',
+      `def calculate_fitness(self, inventory_level, row_data):
+    I = np.asarray(inventory_level, dtype=float)
+    D = row_data["Demand"]
+    R = row_data["Risk"]
+    holding = I * self.holding_cost
+    stockout = np.maximum(0, D - I) * self.stockout_cost
+    d_surge = D * (1 + self.surge_rate * R)
+    penalty = R * self.penalty_multiplier * np.maximum(0, d_surge - I)
+    return holding + stockout + penalty`
+    ],
+    [
+      'Swarm initialisation',
+      `self.positions = rng.uniform(low, high, num_particles)
+self.velocities = rng.uniform(-0.1 * (high - low), 0.1 * (high - low), num_particles)
+self.pbest_positions = self.positions.copy()
+self.pbest_scores = self.calculate_fitness(self.positions, row_data)
+best = np.argmin(self.pbest_scores)
+self.gbest_position = self.pbest_positions[best]`
+    ],
+    [
+      'PSO loop: velocity, clamping, best updates',
+      `for it in range(self.max_iterations):
+    r1, r2 = rng.random(n), rng.random(n)
+    self.velocities = (self.w * self.velocities
+        + self.c1 * r1 * (self.pbest_positions - self.positions)
+        + self.c2 * r2 * (self.gbest_position - self.positions))
+    self.velocities = np.clip(self.velocities, -self.v_max, self.v_max)
+    self.positions = np.clip(self.positions + self.velocities, *self.bounds)
+    scores = self.calculate_fitness(self.positions, row_data)
+    better = scores < self.pbest_scores
+    self.pbest_scores[better] = scores[better]
+    self.pbest_positions[better] = self.positions[better]
+    best = np.argmin(self.pbest_scores)
+    if self.pbest_scores[best] < self.gbest_score:
+        self.gbest_score = self.pbest_scores[best]
+        self.gbest_position = self.pbest_positions[best]
+    self.convergence_history.append(self.gbest_score)`
+    ]
+  ];
+
+  function renderCodeMap() {
+    byId('codeBox').innerHTML = CODE_EXTRACTS.map(
+      ([title, code], k) =>
+        `<div class="card"><div class="row" style="justify-content:space-between"><h3>${escapeHtml(title)}</h3><button data-c="${k}">Copy</button></div><pre style="margin:10px 0 0">${escapeHtml(code)}</pre></div>`
+    ).join('');
+  }
+
+  async function copyCodeExtract(event) {
+    const button = event.target.closest('button[data-c]');
+    if (!button) return;
+    try {
+      await navigator.clipboard.writeText(CODE_EXTRACTS[+button.dataset.c][1]);
+      button.textContent = 'Copied';
+    } catch (error) {
+      button.textContent = 'Select and copy';
+    }
+    setTimeout(() => (button.textContent = 'Copy'), 1500);
+  }
+
+  // ============================================================
+  // 18. PRODUCT ILLUSTRATIONS
+  // ============================================================
+
+  // One SVG drawing per category.
+  const PRODUCT_SHADOW = '<ellipse cx="50" cy="85" rx="34" ry="4" fill="#000" opacity=".18"/>';
+  const CATEGORY_ART = {
+    Groceries:
+      PRODUCT_SHADOW +
+      `<rect x="55" y="6" width="12" height="46" rx="6" fill="#d9a35b" transform="rotate(14 61 29)"/><path d="M58 10l6 3M57 17l6 3M56 24l6 3" stroke="#b57d38" stroke-width="2" transform="rotate(14 61 29)"/>
+    <circle cx="38" cy="32" r="11" fill="#d8342b"/><circle cx="34" cy="28" r="3" fill="#fff" opacity=".35"/><path d="M38 21c0-5 2-7 5-8" stroke="#5a3a1a" stroke-width="2" fill="none"/><path d="M41 16c5-6 12-3 12-3-3 6-9 6-12 3z" fill="#3f9a4a"/>
+    <path d="M20 38h60l-6 46H26z" fill="url(#gBag)"/><path d="M62 38h18l-6 46H60z" fill="#000" opacity=".12"/><rect x="18" y="35" width="64" height="7" rx="2" fill="#e3c69f"/><rect x="38" y="54" width="24" height="14" rx="2" fill="#fff" opacity=".55"/><path d="M42 61h16" stroke="#9a7650" stroke-width="2"/>`,
+    Toys:
+      PRODUCT_SHADOW +
+      `<circle cx="31" cy="20" r="9" fill="#a86c3a"/><circle cx="69" cy="20" r="9" fill="#a86c3a"/><circle cx="31" cy="20" r="4.5" fill="#ecc796"/><circle cx="69" cy="20" r="4.5" fill="#ecc796"/>
+    <ellipse cx="30" cy="60" rx="7" ry="11" fill="#a86c3a" transform="rotate(20 30 60)"/><ellipse cx="70" cy="60" rx="7" ry="11" fill="#a86c3a" transform="rotate(-20 70 60)"/>
+    <ellipse cx="50" cy="64" rx="20" ry="19" fill="url(#gBear)"/><ellipse cx="50" cy="67" rx="11" ry="10" fill="#ecc796"/>
+    <circle cx="37" cy="80" r="8" fill="#a86c3a"/><circle cx="63" cy="80" r="8" fill="#a86c3a"/><circle cx="37" cy="80" r="4" fill="#ecc796"/><circle cx="63" cy="80" r="4" fill="#ecc796"/>
+    <circle cx="50" cy="33" r="18" fill="url(#gBear)"/><ellipse cx="50" cy="40" rx="8" ry="6" fill="#ecc796"/><ellipse cx="50" cy="37" rx="3.2" ry="2.3" fill="#3a2418"/><path d="M47 42q3 3 6 0" stroke="#3a2418" stroke-width="1.5" fill="none"/>
+    <circle cx="43" cy="29" r="2.2" fill="#3a2418"/><circle cx="57" cy="29" r="2.2" fill="#3a2418"/><path d="M42 50l8 4 8-4-8 5z" fill="#e8251a"/>`,
+    Electronics:
+      PRODUCT_SHADOW +
+      `<path d="M44 68h12l4 12H40z" fill="#5b6670"/><rect x="30" y="79" width="40" height="5" rx="2.5" fill="#3e474f"/>
+    <rect x="10" y="14" width="80" height="56" rx="5" fill="#252c33"/><rect x="15" y="19" width="70" height="44" rx="2" fill="url(#gScreen)"/>
+    <path d="M15 52l18-14 12 9 16-16 24 18v14H15z" fill="#fff" opacity=".18"/><circle cx="68" cy="30" r="5" fill="#ffd27a" opacity=".85"/><path d="M15 19h28L27 63H15z" fill="#fff" opacity=".1"/><circle cx="50" cy="66.5" r="1.3" fill="#7ee08a"/>`,
+    Furniture:
+      PRODUCT_SHADOW +
+      `<rect x="25" y="72" width="5" height="12" rx="1" fill="#6b4a2f"/><rect x="70" y="72" width="5" height="12" rx="1" fill="#6b4a2f"/>
+    <rect x="24" y="14" width="52" height="44" rx="12" fill="url(#gChair)"/><path d="M50 18v36" stroke="#000" opacity=".12" stroke-width="2"/>
+    <rect x="20" y="52" width="60" height="20" rx="6" fill="#3a9690"/><rect x="22" y="53" width="56" height="5" rx="2.5" fill="#fff" opacity=".18"/>
+    <rect x="10" y="40" width="17" height="35" rx="8" fill="#2e8780"/><rect x="73" y="40" width="17" height="35" rx="8" fill="#256f6a"/><rect x="12" y="41" width="13" height="5" rx="2.5" fill="#fff" opacity=".2"/>`,
+    Clothing:
+      PRODUCT_SHADOW +
+      `<path d="M50 8v6" stroke="#7a838c" stroke-width="2.5"/><path d="M36 15q14-12 28 0" stroke="#7a838c" stroke-width="2.5" fill="none"/>
+    <path d="M37 16l-21 10-9 18 14 7 5-9v42h48V42l5 9 14-7-9-18-21-10c-2 6-7 10-13 10s-11-4-13-10z" fill="url(#gShirt)"/>
+    <path d="M37 16c2 6 7 10 13 10s11-4 13-10" stroke="#1e3f75" stroke-width="3" fill="none"/><path d="M26 42v42" stroke="#000" opacity=".12" stroke-width="2"/>
+    <rect x="56" y="38" width="12" height="9" rx="2" fill="#fff" opacity=".85"/><path d="M58 42h8" stroke="#e8251a" stroke-width="2"/>`
+  };
+
+  const renderCategoryArt = category =>
+    `<svg viewBox="0 0 100 90" aria-hidden="true">${CATEGORY_ART[category] || ''}</svg>`;
+
+  // ============================================================
+  // 19. STORE SHELF SCREEN
+  // ============================================================
+
+  let shelfItems = []; // one entry per product, see evaluateShelfItem()
+  let highlightedCard = -1;
+  let lastPointerType = 'mouse';
+  let storeRack = null; // the 3D rack, or null when 3D is unavailable
+
+  // ---------- Shelf data ----------
+
+  /** Runs PSO for one product on the shelf. Returns null if there is no record. */
+  function evaluateShelfItem(product, position, store, date) {
+    const index = findRecordIndex(date, store, product);
+    if (index == null) return null;
+    const record = getRecord(index);
+    const result = runPSO(record.demand, record.risk, params, params.seed + position, false);
+    return {
+      record,
+      optimalStock: result.gbestPosition,
+      optimalCost: result.gbestCost,
+      currentCost: calculateFitness(record.inventory, record.demand, record.risk, params),
+      surgeDemand: calculateSurgeDemand(record.demand, record.risk, params)
+    };
+  }
+
+  const isOverstocked = item => item.record.inventory > item.optimalStock + STOCK_TOLERANCE;
+  const isUnderstocked = item => item.record.inventory < item.optimalStock - STOCK_TOLERANCE;
+
+  /** "At optimal", "Over by 12" or "Short by 8". */
+  function describeStockStatus(item) {
+    const difference = item.record.inventory - item.optimalStock;
+    if (Math.abs(difference) < STOCK_TOLERANCE) return 'At optimal';
+    return difference > 0
+      ? `Over by ${formatNumber(difference, 0)}`
+      : `Short by ${formatNumber(-difference, 0)}`;
+  }
+
+  // ---------- Shelf display ----------
+
+  /** Recalculates and redraws the shelf for the chosen store and date. */
+  function updateShelf() {
+    const store = byId('shStore').value;
+    const date = byId('shDate').value;
+    shelfItems = DATASET.products
+      .map((product, position) => evaluateShelfItem(product, position, store, date))
+      .filter(Boolean);
+    if (!shelfItems.length) {
+      byId('shelf').innerHTML = '<p class="muted">No records for this store and date.</p>';
+      byId('shK').innerHTML = '';
+      return;
+    }
+
+    const currentCost = shelfItems.reduce((sum, item) => sum + item.currentCost, 0);
+    const optimalCost = shelfItems.reduce((sum, item) => sum + item.optimalCost, 0);
+    const savingPercent = ((currentCost - optimalCost) / (currentCost || 1)) * 100;
+    const understockedCount = shelfItems.filter(isUnderstocked).length;
+
+    byId('shK').innerHTML = renderKpis([
+      ['Products', shelfItems.length],
+      ['Overstocked', shelfItems.filter(isOverstocked).length],
+      ['Below optimal', understockedCount, understockedCount > 0],
+      ['Shelf cost now', formatNumber(currentCost)],
+      ['Shelf cost with PSO', formatNumber(optimalCost)],
+      ['Saving', formatNumber(savingPercent, 1) + '%', true]
+    ]);
+    byId('shelf').innerHTML = shelfItems.map(renderShelfCard).join('');
+    hideTooltip();
+
+    if (storeRack) {
+      storeRack.setItems(shelfItems, {store, date, savingPercent});
+      storeRack.select(Math.max(0, shelfItems.findIndex(isUnderstocked)), true);
+    }
+  }
+
+  function renderShelfCard(item, position) {
+    const {product, category, inventory} = item.record;
+    const maxStock = Math.max(inventory, item.optimalStock, 1);
+    const status = describeStockStatus(item);
+    const statusClass = status.startsWith('Short') ? 'st short' : 'st';
+    return (
+      `<button class="prod" data-k="${position}" aria-label="${escapeHtml(product)} ${escapeHtml(category)}: stock ${inventory}, PSO optimal ${formatNumber(item.optimalStock, 0)}">` +
+      `<span class="id">${escapeHtml(product)}<span>${escapeHtml(category)}</span></span>${renderCategoryArt(category)}` +
+      `<span class="gauge"><i style="width:${(inventory / maxStock) * 100}%"></i><b style="left:${(item.optimalStock / maxStock) * 100}%"></b></span>` +
+      `<span class="${statusClass}">${status}</span></button>`
+    );
+  }
+
+  function changeShelfDay(dayStep) {
+    const dateIndex = DATASET.dates.indexOf(byId('shDate').value) + dayStep;
+    if (dateIndex < 0 || dateIndex >= DATASET.dates.length) return;
+    byId('shDate').value = DATASET.dates[dateIndex];
+    updateShelf();
+  }
+
+  // ---------- Product details (tooltip and side panel) ----------
+
+  /** A sentence recommending what to do with the current stock. */
+  function describeRecommendation(item) {
+    const difference = item.record.inventory - item.optimalStock;
+    if (Math.abs(difference) < STOCK_TOLERANCE) return 'Current stock is already at the optimum.';
+
+    const savingPercent = ((item.currentCost - item.optimalCost) / (item.currentCost || 1)) * 100;
+    const target = formatNumber(item.optimalStock, 0);
+    const result = `to ${target} saves ${formatNumber(savingPercent, 1)}% of the cost.`;
+    return difference > 0
+      ? `Holding <b>${formatNumber(difference, 0)} units too many</b>. Cutting ${result}`
+      : `Holding <b>${formatNumber(-difference, 0)} units too few</b> for a ${item.record.riskLevel.toLowerCase()}-risk day. Raising ${result}`;
+  }
+
+  function renderProductDetails(item, hint = '') {
+    const {record} = item;
+    const rows = [
+      ['Price', formatNumber(DATASET.price[record.index])],
+      ['Units sold', DATASET.sold[record.index]],
+      ['Current stock', record.inventory],
+      ['Forecast demand D', formatNumber(record.demand)],
+      ['Promotion', yesNo(record.promotion)],
+      ['Weather · season', `${escapeHtml(record.weather)} · ${escapeHtml(record.season)}`],
+      [
+        'Risk R',
+        `${formatNumber(record.risk)} <span class="tag ${record.riskLevel}">${record.riskLevel}</span>`
+      ],
+      ['Surge demand D_surge', formatNumber(item.surgeDemand)],
+      ['PSO optimal stock', `<b>${formatNumber(item.optimalStock)}</b>`],
+      ['Cost now → optimal', `${formatNumber(item.currentCost)} → ${formatNumber(item.optimalCost)}`]
+    ];
+    return (
+      `<h3>${renderCategoryArt(record.category)}<span>${escapeHtml(record.product)} · ${escapeHtml(record.category)}<br><small class="muted">${escapeHtml(record.store)} · ${escapeHtml(record.date)}</small></span></h3>` +
+      `<dl>${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value}</dd>`).join('')}</dl>` +
+      `<div class="verdict">${describeRecommendation(item)}</div>` +
+      (hint ? `<div class="small muted" style="margin-top:6px">${hint}</div>` : '')
+    );
+  }
+
+  /** Shows the product selected on the 3D rack in the panel beside it. */
+  function renderSelectedProduct(position) {
+    const item = shelfItems[position];
+    if (!item) {
+      byId('shSel').innerHTML = '';
+      return;
+    }
+    const count = shelfItems.length;
+    byId('shSel').innerHTML =
+      `<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="small muted">Selected product ${position + 1} of ${count}</span><div class="row"><button id="selP" aria-label="Previous product">‹</button><button id="selN" aria-label="Next product">›</button></div></div>` +
+      renderProductDetails(item) +
+      '<button class="pri" id="selOpen" style="width:100%;margin-top:12px">Open in Optimise</button>';
+    byId('selP').onclick = () => storeRack.select((position + count - 1) % count);
+    byId('selN').onclick = () => storeRack.select((position + 1) % count);
+    byId('selOpen').onclick = () => openInOptimise(item.record.index);
+  }
+
+  const clearCardHighlight = () =>
+    document.querySelectorAll('.prod.on').forEach(card => card.classList.remove('on'));
+
+  /** Shows the tooltip beside the pointer and keeps it inside the window. */
+  function showTooltip(position, pointerX, pointerY) {
+    const item = shelfItems[position];
+    if (!item) return;
+    const tooltip = byId('tip');
+    if (highlightedCard !== position) {
+      tooltip.innerHTML = renderProductDetails(item, 'Click to inspect · double-click to optimise');
+      clearCardHighlight();
+      document.querySelector(`.prod[data-k="${position}"]`)?.classList.add('on');
+      highlightedCard = position;
+    }
+
+    const {offsetWidth, offsetHeight} = tooltip;
+    let left = pointerX + 16;
+    let top = pointerY + 16;
+    if (left + offsetWidth > innerWidth - 8) left = pointerX - offsetWidth - 16;
+    if (left < 8) left = 8;
+    if (top + offsetHeight > innerHeight - 8) top = Math.max(8, innerHeight - offsetHeight - 8);
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = top + 'px';
+    tooltip.classList.add('show');
+  }
+
+  function hideTooltip() {
+    byId('tip').classList.remove('show');
+    clearCardHighlight();
+    highlightedCard = -1;
+  }
+
+  // ============================================================
+  // 20. STORE SHELF 3D RACK (THREE.JS)
+  // ============================================================
+
+  // ---------- Building blocks ----------
+
+  // Colours are converted because Three.js r128 calculates light in linear colour space.
+  const linearColor = color => new THREE.Color(color).convertSRGBToLinear();
+
+  /** Material that reacts to light. */
+  function litMaterial(color, roughness = 0.6, metalness = 0, options = {}) {
+    const settings = {color: linearColor(color), roughness, metalness, ...options};
+    if (options.emissive) settings.emissive = linearColor(options.emissive);
+    return new THREE.MeshStandardMaterial(settings);
+  }
+
+  /** Material with one flat colour, not affected by light. */
+  const flatMaterial = color => new THREE.MeshBasicMaterial({color: linearColor(color)});
+
+  const box = (width, height, depth) => new THREE.BoxGeometry(width, height, depth);
+  const sphere = (radius, widthSegments = 24, heightSegments = 16) =>
+    new THREE.SphereGeometry(radius, widthSegments, heightSegments);
+  const cylinder = (topRadius, bottomRadius, height, segments = 24) =>
+    new THREE.CylinderGeometry(topRadius, bottomRadius, height, segments);
+
+  /** Adds a shape to a parent. options: rotation [x, y, z], scale [x, y, z], castShadow. */
+  function addMesh(parent, geometry, material, x = 0, y = 0, z = 0, options = {}) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    if (options.rotation) mesh.rotation.set(...options.rotation);
+    if (options.scale) mesh.scale.set(...options.scale);
+    mesh.castShadow = options.castShadow !== false;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  /** Draws on a 2D canvas and turns the picture into a texture. */
+  function createCanvasTexture(width, height, draw) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    draw(canvas.getContext('2d'), width, height);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.encoding = THREE.sRGBEncoding;
+    texture.anisotropy = 8;
+    return texture;
+  }
+
+  // ---------- Lights, floor and rack ----------
+
+  function addLights(scene) {
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4046, 0.45));
+
+    const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.25);
+    keyLight.position.set(4, 7, 5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.02;
+    Object.assign(keyLight.shadow.camera, {left: -4.5, right: 4.5, top: 4, bottom: -2, near: 1, far: 20});
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xdce8ff, 0.7);
+    fillLight.position.set(-5, 5, -6);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.35);
+    rimLight.position.set(0, 3, 8);
+    scene.add(rimLight);
+  }
+
+  /** Adds the floor and its red ring. Returns the floor material so the theme can recolour it. */
+  function addFloor(scene) {
+    const lyingFlat = {rotation: [-Math.PI / 2, 0, 0], castShadow: false};
+    const floorMaterial = litMaterial('#2a2f35', 0.9);
+    addMesh(scene, new THREE.CircleGeometry(9, 64), floorMaterial, 0, 0, 0, lyingFlat);
+    const ring = addMesh(scene, new THREE.RingGeometry(3.55, 3.58, 96), flatMaterial('#e8251a'), 0, 0.002, 0, lyingFlat);
+    ring.scale.set(1, 0.42, 1);
+    return floorMaterial;
+  }
+
+  /** Builds the double-sided rack. Returns the two sign materials (front and back). */
+  function addRackFrame(scene) {
+    const rack = new THREE.Group();
+    scene.add(rack);
+    const dark = litMaterial('#262b31', 0.5, 0.4);
+    const steel = litMaterial('#c9cfd5', 0.35, 0.75);
+    const labelStrip = litMaterial('#15181b', 0.6);
+
+    const pegboard = createCanvasTexture(64, 64, (context, width, height) => {
+      context.fillStyle = '#e4e7ea';
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = '#9aa3ab';
+      context.beginPath();
+      context.arc(32, 32, 7, 0, 7);
+      context.fill();
+    });
+    pegboard.wrapS = pegboard.wrapT = THREE.RepeatWrapping;
+    pegboard.repeat.set(62, 18);
+
+    // Base and back panel
+    addMesh(rack, box(5.46, 0.18, 1.12), dark, 0, 0.09, 0);
+    addMesh(rack, box(5.36, 1.6, 0.06), litMaterial('#ffffff', 0.9, 0, {map: pegboard}), 0, 0.98, 0);
+
+    // Front (1) and back (-1): two shelves, label strips, a light and brackets
+    [-1, 1].forEach(side => {
+      addMesh(rack, box(5.3, 0.03, 0.6), steel, 0, 0.195, 0.33 * side);
+      addMesh(rack, box(5.3, 0.035, 0.58), steel, 0, 1.0, 0.33 * side);
+      addMesh(rack, box(5.3, 0.12, 0.02), labelStrip, 0, 0.15, 0.62 * side);
+      addMesh(rack, box(5.3, 0.1, 0.02), labelStrip, 0, 0.965, 0.62 * side);
+      addMesh(rack, box(5.2, 0.012, 0.03), flatMaterial('#fffaf0'), 0, 0.975, 0.55 * side, {castShadow: false});
+      for (const x of [-1.53, 0, 1.53]) {
+        addMesh(rack, box(0.03, 0.06, 0.55), dark, x, 0.96, 0.33 * side);
+      }
+    });
+
+    // End panels with a red stripe
+    [-1, 1].forEach(end => {
+      addMesh(rack, box(0.06, 1.98, 1.3), dark, 2.73 * end, 1.17, 0);
+      addMesh(rack, box(0.005, 1.7, 0.06), flatMaterial('#e8251a'), 2.763 * end, 1.07, 0, {castShadow: false});
+    });
+
+    // Sign on top
+    addMesh(rack, box(5.52, 0.38, 0.1), dark, 0, 1.97, 0);
+    const signMaterials = [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()];
+    signMaterials.forEach((material, k) => {
+      const isBack = k === 1;
+      addMesh(rack, new THREE.PlaneGeometry(5.3, 0.33), material, 0, 1.97, isBack ? -0.052 : 0.052, {
+        rotation: [0, isBack ? Math.PI : 0, 0],
+        castShadow: false
+      });
+    });
+    return signMaterials;
+  }
+
+  // ---------- Product models ----------
+
+  function createProductMaterials() {
+    const screenTexture = createCanvasTexture(256, 150, (context, width, height) => {
+      const sky = context.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, '#4fa3e3');
+      sky.addColorStop(1, '#1a3d6b');
+      context.fillStyle = sky;
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = '#ffd27a';
+      context.beginPath();
+      context.arc(190, 45, 18, 0, 7);
+      context.fill();
+      context.fillStyle = 'rgba(255,255,255,.22)';
+      context.beginPath();
+      context.moveTo(0, 120);
+      [
+        [70, 60], [115, 95], [170, 50], [256, 110], [256, 150], [0, 150]
+      ].forEach(([x, y]) => context.lineTo(x, y));
+      context.fill();
+    });
+
+    return {
+      screen: new THREE.MeshBasicMaterial({map: screenTexture}),
+      bag: litMaterial('#c9a477', 0.95),
+      bagRim: litMaterial('#dcc095', 0.95),
+      white: litMaterial('#f6f4ef', 0.7),
+      apple: litMaterial('#c4241c', 0.32),
+      stem: litMaterial('#5a3a1a', 0.8),
+      leaf: litMaterial('#3f9a4a', 0.6),
+      bread: litMaterial('#d49a52', 0.75),
+      fur: litMaterial('#b8793f', 0.95),
+      furLight: litMaterial('#e8c391', 0.95),
+      eye: litMaterial('#1d120c', 0.15),
+      bow: litMaterial('#e8251a', 0.5),
+      tv: litMaterial('#14181c', 0.28, 0.3),
+      metal: litMaterial('#3a4047', 0.35, 0.7),
+      chrome: litMaterial('#d8dde2', 0.2, 1),
+      teal: litMaterial('#2f8a83', 0.8),
+      tealLight: litMaterial('#3aa39b', 0.85),
+      tealDark: litMaterial('#256f6a', 0.8),
+      wood: litMaterial('#6b4a2f', 0.6),
+      shirt: litMaterial('#3a6cc0', 0.85),
+      shirtDark: litMaterial('#1e3f75', 0.85)
+    };
+  }
+
+  function createShirtShape() {
+    const outline = [
+      [37, 16], [16, 26], [7, 44], [21, 51], [26, 42], [26, 84],
+      [74, 84], [74, 42], [79, 51], [93, 44], [84, 26], [63, 16]
+    ];
+    const toModel = (x, y) => [(x - 50) * 0.0062, (84 - y) * 0.0062];
+    const shape = new THREE.Shape();
+    shape.moveTo(...toModel(...outline[0]));
+    outline.slice(1).forEach(point => shape.lineTo(...toModel(...point)));
+    shape.quadraticCurveTo(...toModel(50, 32), ...toModel(37, 16));
+    return shape;
+  }
+
+  /** Returns one function per category. Each function builds that product inside a group. */
+  function createProductModels() {
+    const materials = createProductMaterials();
+    const shirtShape = createShirtShape();
+
+    return {
+      Groceries(group) {
+        addMesh(group, cylinder(0.245, 0.215, 0.42, 4), materials.bag, 0, 0.21, 0, {rotation: [0, Math.PI / 4, 0]});
+        addMesh(group, cylinder(0.25, 0.25, 0.04, 4), materials.bagRim, 0, 0.42, 0, {rotation: [0, Math.PI / 4, 0]});
+        addMesh(group, box(0.2, 0.11, 0.01), materials.white, 0, 0.22, 0.165, {rotation: [-0.05, 0, 0]});
+        addMesh(group, box(0.12, 0.012, 0.012), materials.stem, 0, 0.22, 0.172, {rotation: [-0.05, 0, 0]});
+        addMesh(group, sphere(0.085), materials.apple, -0.08, 0.48, 0.05);
+        addMesh(group, cylinder(0.006, 0.008, 0.06, 6), materials.stem, -0.08, 0.58, 0.05, {rotation: [0, 0, 0.25]});
+        addMesh(group, sphere(0.03, 12, 8), materials.leaf, -0.05, 0.585, 0.05, {scale: [1.4, 0.4, 0.8]});
+        const breadLoaf = new THREE.Group();
+        breadLoaf.position.set(0.08, 0.55, -0.04);
+        breadLoaf.rotation.z = -0.35;
+        group.add(breadLoaf);
+        addMesh(breadLoaf, cylinder(0.042, 0.042, 0.34, 18), materials.bread);
+        addMesh(breadLoaf, sphere(0.042, 18, 12), materials.bread, 0, 0.17, 0);
+        addMesh(breadLoaf, sphere(0.042, 18, 12), materials.bread, 0, -0.17, 0);
+      },
+      Toys(group) {
+        addMesh(group, sphere(0.17), materials.fur, 0, 0.2, 0, {scale: [1, 1.05, 0.9]});
+        addMesh(group, sphere(0.1), materials.furLight, 0, 0.2, 0.11, {scale: [1, 1.05, 0.55]});
+        addMesh(group, sphere(0.13), materials.fur, 0, 0.45, 0);
+        addMesh(group, sphere(0.055), materials.furLight, 0, 0.43, 0.11, {scale: [1.1, 0.85, 0.8]});
+        addMesh(group, sphere(0.02, 12, 8), materials.eye, 0, 0.452, 0.155, {scale: [1.3, 1, 1]});
+        [-1, 1].forEach(side => {
+          addMesh(group, sphere(0.016, 12, 8), materials.eye, 0.045 * side, 0.49, 0.112);
+          addMesh(group, sphere(0.05), materials.fur, 0.1 * side, 0.55, -0.01);
+          addMesh(group, sphere(0.03), materials.furLight, 0.1 * side, 0.55, 0.02, {scale: [1, 1, 0.5]});
+          addMesh(group, sphere(0.065), materials.fur, 0.17 * side, 0.24, 0.04, {scale: [1, 1.6, 1], rotation: [0, 0, 0.5 * side]});
+          addMesh(group, sphere(0.075), materials.fur, 0.09 * side, 0.075, 0.07, {scale: [1, 0.9, 1.3]});
+          addMesh(group, sphere(0.04), materials.furLight, 0.09 * side, 0.075, 0.16, {scale: [1, 1, 0.3]});
+          addMesh(group, new THREE.ConeGeometry(0.04, 0.07, 16), materials.bow, 0.035 * side, 0.335, 0.115, {
+            rotation: [0, 0, (-Math.PI / 2) * side]
+          });
+        });
+        addMesh(group, sphere(0.018, 12, 8), materials.bow, 0, 0.335, 0.12);
+      },
+      Electronics(group) {
+        addMesh(group, box(0.3, 0.02, 0.15), materials.metal, 0, 0.01, 0);
+        addMesh(group, box(0.04, 0.1, 0.03), materials.metal, 0, 0.07, -0.01);
+        addMesh(group, box(0.64, 0.39, 0.035), materials.tv, 0, 0.32, 0);
+        addMesh(group, new THREE.PlaneGeometry(0.6, 0.35), materials.screen, 0, 0.32, 0.0181, {castShadow: false});
+        addMesh(
+          group,
+          box(0.04, 0.008, 0.004),
+          litMaterial('#7ee08a', 0.4, 0, {emissive: '#7ee08a', emissiveIntensity: 0.8}),
+          0,
+          0.132,
+          0.0185,
+          {castShadow: false}
+        );
+      },
+      Furniture(group) {
+        for (const [x, z] of [
+          [-0.2, -0.15], [0.2, -0.15], [-0.2, 0.15], [0.2, 0.15]
+        ]) addMesh(group, cylinder(0.015, 0.012, 0.08, 10), materials.wood, x, 0.04, z);
+        addMesh(group, box(0.5, 0.12, 0.4), materials.teal, 0, 0.14, 0);
+        addMesh(group, box(0.38, 0.07, 0.32), materials.tealLight, 0, 0.235, 0.03);
+        addMesh(group, box(0.5, 0.38, 0.1), materials.teal, 0, 0.37, -0.15);
+        addMesh(group, box(0.38, 0.26, 0.05), materials.tealLight, 0, 0.37, -0.09);
+        [-1, 1].forEach(side =>
+          addMesh(group, box(0.08, 0.22, 0.42), materials.tealDark, 0.25 * side, 0.25, 0));
+      },
+      Clothing(group) {
+        addMesh(group, cylinder(0.12, 0.13, 0.015, 32), materials.chrome, 0, 0.0075, 0);
+        addMesh(group, cylinder(0.008, 0.008, 0.56, 10), materials.chrome, 0, 0.29, -0.05);
+        addMesh(group, new THREE.TorusGeometry(0.03, 0.005, 8, 24, Math.PI), materials.chrome, 0, 0.6, -0.02, {rotation: [0, Math.PI / 2, 0]});
+        const shirtGeometry = new THREE.ExtrudeGeometry(shirtShape, {
+          depth: 0.05,
+          bevelEnabled: true,
+          bevelThickness: 0.012,
+          bevelSize: 0.01,
+          bevelSegments: 3,
+          curveSegments: 16
+        });
+        addMesh(group, shirtGeometry, materials.shirt, 0, 0.07, -0.025);
+        addMesh(group, new THREE.TorusGeometry(0.075, 0.01, 8, 24, Math.PI), materials.shirtDark, 0, 0.49, 0.035, {rotation: [0, 0, Math.PI]});
+        addMesh(group, box(0.07, 0.05, 0.004), materials.white, 0.08, 0.36, 0.04);
+        addMesh(group, box(0.05, 0.008, 0.002), materials.bow, 0.08, 0.36, 0.043);
+      }
+    };
+  }
+
+  // ---------- Product positions, labels and sign ----------
+
+  /** Position of product k: 10 per side, on 2 shelves of 5. */
+  function getRackSlot(k) {
+    const side = k < 10 ? 1 : -1;
+    const placeOnSide = k % 10;
+    const isTopShelf = placeOnSide >= 5;
+    const column = placeOnSide % 5;
+    return {
+      x: (column - 2) * 1.02 * side,
+      y: isTopShelf ? 1.018 : 0.21,
+      z: 0.33 * side,
+      rotationY: side > 0 ? 0 : Math.PI,
+      side,
+      isTopShelf
+    };
+  }
+
+  const createPriceLabelTexture = item =>
+    createCanvasTexture(384, 128, (context, width, height) => {
+      const {product, category, inventory} = item.record;
+      const isShort = isUnderstocked(item);
+      const writeText = (text, x, y, font, color) => {
+        context.font = `${font} Inter, Arial, sans-serif`;
+        context.fillStyle = color;
+        context.fillText(text, x, y);
+      };
+
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = isShort ? '#e8251a' : '#5d6b77';
+      context.fillRect(0, 0, 18, height);
+
+      writeText(product, 34, 50, '700 40px', '#101315');
+      writeText(category, 34, 92, '500 26px', '#4f5a63');
+      context.textAlign = 'right';
+      const stockChange = `${formatNumber(inventory, 0)} → ${formatNumber(item.optimalStock, 0)}`;
+      writeText(stockChange, width - 16, 50, '700 34px', '#101315');
+      writeText(describeStockStatus(item), width - 16, 92, '600 26px', isShort ? '#e8251a' : '#4f5a63');
+    });
+
+  const createSignTexture = (info, productCount) =>
+    createCanvasTexture(2048, 128, (context, width, height) => {
+      context.fillStyle = '#15181b';
+      context.fillRect(0, 0, width, height);
+      context.fillStyle = '#e8251a';
+      context.fillRect(0, 0, 150, height);
+      context.fillStyle = '#fff';
+      context.font = '700 56px Inter Tight, Arial, sans-serif';
+      context.textAlign = 'center';
+      context.fillText('PSO', 75, 84);
+      context.textAlign = 'left';
+      context.font = '600 52px Inter Tight, Arial, sans-serif';
+      context.fillText(`Store ${info.store} · ${info.date}`, 190, 84);
+      context.textAlign = 'right';
+      context.fillStyle = '#d5dbe0';
+      context.font = '500 44px Inter, Arial, sans-serif';
+      context.fillText(
+        `${productCount} products · PSO saving ${formatNumber(info.savingPercent, 1)}%`,
+        width - 40,
+        82
+      );
+    });
+
+  // ---------- The interactive rack ----------
+
+  /** Creates the WebGL renderer, or returns null when the browser does not support it. */
+  function createRenderer() {
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+    } catch (error) {
+      return null;
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    return renderer;
+  }
+
+  /**
+   * Builds the 3D rack and connects its camera controls.
+   * Returns {setItems, select, resize}, or null when 3D is unavailable.
+   */
+  function createStoreRack() {
+    if (!window.THREE) return null;
+    const renderer = createRenderer();
+    if (!renderer) return null;
+
+    const container = byId('rack3d');
+    const canvas = renderer.domElement;
+    container.prepend(canvas);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    addLights(scene);
+    const floorMaterial = addFloor(scene);
+    const signMaterials = addRackFrame(scene);
+    const productModels = createProductModels();
+    const selectionRing = addMesh(
+      scene,
+      new THREE.TorusGeometry(0.42, 0.012, 10, 64),
+      flatMaterial('#e8251a'),
+      0,
+      0,
+      0,
+      {rotation: [-Math.PI / 2, 0, 0], castShadow: false}
+    );
+    selectionRing.visible = false;
+
+    // ----- Products on the rack -----
+
+    let rackItems = [];
+    let productGroups = [];
+    let labelMeshes = [];
+    let clickableMeshes = [];
+    let selectedItem = -1;
+    let hoveredItem = -1;
+
+    /** Removes the old products and frees the graphics memory they used. */
+    function clearProducts() {
+      productGroups.forEach(group => {
+        scene.remove(group);
+        group.traverse(node => node.isMesh && node.geometry.dispose()); // materials are shared
+      });
+      labelMeshes.forEach(label => {
+        scene.remove(label);
+        label.geometry.dispose();
+        label.material.map.dispose();
+        label.material.dispose();
+      });
+      productGroups = [];
+      labelMeshes = [];
+      clickableMeshes = [];
+    }
+
+    function addProduct(item, k) {
+      const slot = getRackSlot(k);
+
+      const group = new THREE.Group();
+      group.position.set(slot.x, slot.y, slot.z);
+      group.rotation.y = slot.rotationY;
+      group.scale.setScalar(1.25);
+      (productModels[item.record.category] || productModels.Groceries)(group);
+      group.traverse(node => {
+        if (!node.isMesh) return;
+        node.userData.itemIndex = k;
+        clickableMeshes.push(node);
+      });
+
+      const label = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.62, 0.2),
+        new THREE.MeshBasicMaterial({map: createPriceLabelTexture(item)})
+      );
+      label.position.set(slot.x, slot.isTopShelf ? 0.965 : 0.15, 0.632 * slot.side);
+      label.rotation.y = slot.rotationY;
+      label.scale.y = slot.isTopShelf ? 0.48 : 0.58;
+      label.userData.itemIndex = k;
+      clickableMeshes.push(label);
+
+      scene.add(group);
+      scene.add(label);
+      productGroups.push(group);
+      labelMeshes.push(label);
+    }
+
+    /** Shows a new list of products. Called when the store or the date changes. */
+    function setItems(items, info) {
+      clearProducts();
+      rackItems = items;
+      items.forEach(addProduct);
+      signMaterials.forEach(material => {
+        if (material.map) material.map.dispose();
+        material.map = createSignTexture(info, items.length);
+        material.needsUpdate = true;
+      });
+      selectedItem = -1;
+      hoveredItem = -1;
+    }
+
+    // ----- Camera -----
+
+    // The camera orbits a target: yaw = around, pitch = up and down, distance = zoom.
+    const rackCenter = () => new THREE.Vector3(0, 0.95, 0);
+    const orbit = {yaw: 0.6, pitch: 1.17, distance: 8.5, target: rackCenter()};
+    let cameraGoal = null; // where the camera is moving to
+    let autoRotate = !reduceMotion;
+    let lastInteraction = 0;
+
+    const clampPitch = pitch => clamp(pitch, 0.35, 1.5);
+    const clampDistance = distance => clamp(distance, 2.2, 14);
+    const overviewDistance = () => Math.max(6.6, 8.6 / Math.max(0.3, camera.aspect));
+    const shortestTurn = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+    function flyTo(yaw, pitch, distance, target) {
+      cameraGoal = {yaw, pitch, distance, target};
+      if (reduceMotion) moveTowardsGoal(1);
+    }
+
+    /** Moves part of the way to the goal. fraction = 1 jumps straight there. */
+    function moveTowardsGoal(fraction) {
+      if (!cameraGoal) return;
+      const turn = shortestTurn(cameraGoal.yaw - orbit.yaw);
+      orbit.yaw += turn * fraction;
+      orbit.pitch += (cameraGoal.pitch - orbit.pitch) * fraction;
+      orbit.distance += (cameraGoal.distance - orbit.distance) * fraction;
+      orbit.target.lerp(cameraGoal.target, fraction);
+
+      const hasArrived =
+        Math.abs(turn) < 0.002 &&
+        Math.abs(cameraGoal.distance - orbit.distance) < 0.01 &&
+        orbit.target.distanceTo(cameraGoal.target) < 0.005;
+      if (hasArrived) cameraGoal = null;
+    }
+
+    function setAutoRotate(enabled) {
+      autoRotate = enabled && !reduceMotion;
+      byId('cvSpin').setAttribute('aria-pressed', String(autoRotate));
+      byId('cvSpin').textContent = autoRotate ? 'Auto-rotate on' : 'Auto-rotate off';
+    }
+
+    /** Stops any camera flight and pauses auto-rotate while the user is in control. */
+    function noteInteraction() {
+      cameraGoal = null;
+      lastInteraction = performance.now();
+    }
+
+    // ----- Selecting products -----
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    /** Index of the product under the pointer, or -1. */
+    function findItemAt(clientX, clientY) {
+      const area = canvas.getBoundingClientRect();
+      pointer.set(
+        ((clientX - area.left) / area.width) * 2 - 1,
+        -((clientY - area.top) / area.height) * 2 + 1
+      );
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(clickableMeshes, false)[0];
+      return hit ? hit.object.userData.itemIndex : -1;
+    }
+
+    /** Selects a product and moves the camera to it, unless keepCamera is true. */
+    function select(k, keepCamera = false) {
+      if (k < 0 || !rackItems[k]) return;
+      selectedItem = k;
+      renderSelectedProduct(k);
+      if (keepCamera) return;
+      const slot = getRackSlot(k);
+      setAutoRotate(false);
+      flyTo(slot.rotationY, 1.32, 2.6, new THREE.Vector3(slot.x, slot.y + 0.3, slot.z));
+    }
+
+    // ----- Mouse, touch and keyboard -----
+
+    const activePointers = new Map(); // one entry per finger or mouse button held down
+    let hasDragged = false;
+    let pinchDistance = 0;
+
+    function getPinchDistance() {
+      const [first, second] = [...activePointers.values()];
+      return Math.hypot(first.x - second.x, first.y - second.y);
+    }
+
+    function hoverItem(event) {
+      if (event.pointerType !== 'mouse') return;
+      hoveredItem = findItemAt(event.clientX, event.clientY);
+      canvas.style.cursor = hoveredItem >= 0 ? 'pointer' : '';
+      if (hoveredItem >= 0) showTooltip(hoveredItem, event.clientX, event.clientY);
+      else hideTooltip();
+    }
+
+    function startDrag(event) {
+      const {clientX: x, clientY: y} = event;
+      canvas.setPointerCapture(event.pointerId);
+      activePointers.set(event.pointerId, {x, y, startX: x, startY: y});
+      hasDragged = false;
+      lastInteraction = performance.now();
+      if (activePointers.size === 2) pinchDistance = getPinchDistance();
+    }
+
+    function movePointer(event) {
+      const held = activePointers.get(event.pointerId);
+      if (!held) {
+        hoverItem(event);
+        return;
+      }
+      const deltaX = event.clientX - held.x;
+      const deltaY = event.clientY - held.y;
+      held.x = event.clientX;
+      held.y = event.clientY;
+      if (Math.hypot(held.x - held.startX, held.y - held.startY) > 5) hasDragged = true;
+      noteInteraction();
+      hideTooltip();
+
+      if (activePointers.size === 1) {
+        orbit.yaw -= deltaX * 0.008;
+        orbit.pitch = clampPitch(orbit.pitch - deltaY * 0.006);
+      } else if (activePointers.size === 2) {
+        const distance = getPinchDistance();
+        if (pinchDistance) orbit.distance = clampDistance((orbit.distance * pinchDistance) / distance);
+        pinchDistance = distance;
+      }
+    }
+
+    function endDrag(event) {
+      const wasHeld = activePointers.delete(event.pointerId);
+      if (activePointers.size < 2) pinchDistance = 0;
+      if (wasHeld && !hasDragged && activePointers.size === 0) {
+        select(findItemAt(event.clientX, event.clientY));
+      }
+    }
+
+    function openItemAt(event) {
+      const k = findItemAt(event.clientX, event.clientY);
+      if (k < 0) return;
+      hideTooltip();
+      openInOptimise(rackItems[k].record.index);
+    }
+
+    function zoomWithWheel(event) {
+      event.preventDefault();
+      noteInteraction();
+      const amount = Math.min(0.15, Math.abs(event.deltaY) * 0.0012);
+      orbit.distance = clampDistance(orbit.distance * (1 + Math.sign(event.deltaY) * amount));
+    }
+
+    const zoomBy = factor => (orbit.distance = clampDistance(orbit.distance * factor));
+    const KEY_ACTIONS = {
+      ArrowLeft: () => (orbit.yaw += 0.2),
+      ArrowRight: () => (orbit.yaw -= 0.2),
+      ArrowUp: () => (orbit.pitch = clampPitch(orbit.pitch - 0.1)),
+      ArrowDown: () => (orbit.pitch = clampPitch(orbit.pitch + 0.1)),
+      '+': () => zoomBy(0.9),
+      '=': () => zoomBy(0.9),
+      '-': () => zoomBy(1.1)
+    };
+
+    function handleKey(event) {
+      const action = KEY_ACTIONS[event.key];
+      if (!action) return;
+      event.preventDefault();
+      noteInteraction();
+      action();
+    }
+
+    function connectControls() {
+      canvas.addEventListener('pointerdown', startDrag);
+      canvas.addEventListener('pointermove', movePointer);
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', event => activePointers.delete(event.pointerId));
+      canvas.addEventListener('pointerleave', () => {
+        hoveredItem = -1;
+        hideTooltip();
+      });
+      canvas.addEventListener('dblclick', openItemAt);
+      canvas.addEventListener('wheel', zoomWithWheel, {passive: false});
+      container.addEventListener('keydown', handleKey);
+
+      byId('cvFront').onclick = () => flyTo(0, 1.25, overviewDistance() * 0.82, rackCenter());
+      byId('cvBack').onclick = () => flyTo(Math.PI, 1.25, overviewDistance() * 0.82, rackCenter());
+      byId('cvEnd').onclick = () => flyTo(Math.PI / 2, 1.2, 5.2, rackCenter());
+      byId('cvReset').onclick = () => flyTo(0.6, 1.17, overviewDistance(), rackCenter());
+      byId('cvSpin').onclick = () => {
+        setAutoRotate(!autoRotate);
+        lastInteraction = 0;
+      };
+      setAutoRotate(autoRotate);
+    }
+
+    // ----- Theme and size -----
+
+    /** Uses a light or a dark floor to match the page background. */
+    function updateFloorColor() {
+      const [red, green, blue] = getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [0, 0, 0];
+      const brightness = (+red + +green + +blue) / 3;
+      floorMaterial.color.copy(linearColor(brightness > 128 ? '#c4cbd1' : '#1f2328'));
+    }
+
+    function resize() {
+      const {clientWidth, clientHeight} = container;
+      if (!clientWidth || !clientHeight) return;
+      renderer.setSize(clientWidth, clientHeight, false);
+      camera.aspect = clientWidth / clientHeight;
+      camera.updateProjectionMatrix();
+    }
+
+    // ----- Animation -----
+
+    let previousTime = performance.now();
+    let elapsedSeconds = 0;
+
+    /** Lifts the selected or hovered product and turns the selected one. */
+    function animateProducts(deltaSeconds) {
+      productGroups.forEach((group, k) => {
+        const slot = getRackSlot(k);
+        const isSelected = k === selectedItem;
+        const targetY = slot.y + (isSelected || k === hoveredItem ? 0.04 : 0);
+        group.position.y += (targetY - group.position.y) * Math.min(1, deltaSeconds * 8);
+        if (isSelected && !reduceMotion) {
+          group.rotation.y += deltaSeconds * 0.9;
+        } else {
+          group.rotation.y += shortestTurn(slot.rotationY - group.rotation.y) * Math.min(1, deltaSeconds * 5);
+        }
+      });
+    }
+
+    function animateSelectionRing() {
+      selectionRing.visible = selectedItem >= 0;
+      if (!selectionRing.visible) return;
+      const slot = getRackSlot(selectedItem);
+      selectionRing.position.set(slot.x, slot.y + 0.006, slot.z);
+      selectionRing.scale.setScalar(1 + Math.sin(elapsedSeconds * 3) * 0.04);
+    }
+
+    function positionCamera() {
+      const {yaw, pitch, distance, target} = orbit;
+      camera.position.set(
+        target.x + distance * Math.sin(pitch) * Math.sin(yaw),
+        target.y + distance * Math.cos(pitch),
+        target.z + distance * Math.sin(pitch) * Math.cos(yaw)
+      );
+      camera.lookAt(target);
+    }
+
+    function renderFrame(now) {
+      requestAnimationFrame(renderFrame);
+      if (byId('v-shelf').hidden || byId('rackWrap').hidden) {
+        previousTime = now;
+        return;
+      }
+      const deltaSeconds = Math.min(0.05, (now - previousTime) / 1000);
+      previousTime = now;
+      elapsedSeconds += deltaSeconds;
+
+      moveTowardsGoal(1 - Math.exp(-deltaSeconds * 4));
+      const isIdle = !cameraGoal && activePointers.size === 0 && now - lastInteraction > 2500;
+      if (autoRotate && isIdle) orbit.yaw += deltaSeconds * 0.22;
+
+      animateProducts(deltaSeconds);
+      animateSelectionRing();
+      positionCamera();
+      renderer.render(scene, camera);
+    }
+
+    // ----- Start -----
+
+    connectControls();
+    updateFloorColor();
+    new MutationObserver(updateFloorColor).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme']
+    });
+    new ResizeObserver(resize).observe(container);
+    resize();
+    orbit.distance = overviewDistance();
+    requestAnimationFrame(renderFrame);
+    return {setItems, select, resize};
+  }
+
+  // ============================================================
+  // 21. NAVIGATION AND REDRAWING
+  // ============================================================
+
+  /** Shows the screen named in the address, for example #batch. */
+  function showCurrentView() {
+    const requestedView = location.hash.slice(1);
+    const view = VIEWS.includes(requestedView) ? requestedView : 'overview';
+    VIEWS.forEach(name => (byId('v-' + name).hidden = name !== view));
+    document.querySelectorAll('#nav a').forEach(link => {
+      if (link.getAttribute('href') === '#' + view) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    hideTooltip();
+    if (view === 'dataset') refreshDatasetIfSurgeRateChanged();
+    if (view === 'shelf') updateShelf();
+    requestAnimationFrame(redrawVisibleScreen);
+  }
+
+  /** Redraws the charts after a screen change or a resize. Hidden screens are skipped. */
+  function redrawVisibleScreen() {
+    drawOverviewDemo();
+    drawOptimiseScreen();
+    drawBatchResults();
+    if (!byId('v-formula').hidden) updateFormulaScreen();
+  }
+
+  // ============================================================
+  // 22. APPLICATION INITIALIZATION
+  // ============================================================
+
+  function initializeDatasetScreen() {
+    byId('fStore').innerHTML = renderFilterOptions(DATASET.stores);
+    byId('fCat').innerHTML = renderFilterOptions(DATASET.cats);
+    byId('fProd').innerHTML = renderFilterOptions(DATASET.products);
+    byId('fW').innerHTML = renderFilterOptions(DATASET.weathers);
+    byId('fSe').innerHTML = renderFilterOptions(DATASET.seasons);
+    [...DATASET_FILTERS.map(([id]) => id), 'fLv'].forEach(id => {
+      byId(id).addEventListener('change', () => applyDatasetFilters());
+    });
+    byId('dsPrev').onclick = () => {
+      datasetPage--;
+      drawDatasetTable();
+    };
+    byId('dsNext').onclick = () => {
+      datasetPage++;
+      drawDatasetTable();
+    };
+    byId('dsT').addEventListener('click', event => {
+      const button = event.target.closest('button[data-i]');
+      if (button) openInOptimise(+button.dataset.i);
+    });
+    applyDatasetFilters();
+  }
+
+  /** Limits a date input to the dates in the dataset. */
+  function limitDateInput(input) {
+    input.min = DATASET.dates[0];
+    input.max = DATASET.dates[DATASET.dates.length - 1];
+  }
+
+  function initializeShelfScreen() {
+    byId('shStore').innerHTML = renderNameOptions(DATASET.stores);
+    limitDateInput(byId('shDate'));
+    ['shStore', 'shDate'].forEach(id => byId(id).addEventListener('change', updateShelf));
+    byId('shPrev').onclick = () => changeShelfDay(-1);
+    byId('shNext').onclick = () => changeShelfDay(1);
+    storeRack = createStoreRack();
+    initializeShelfViewSwitch();
+    initializeShelfCards();
+  }
+
+  /** Switches between the 3D rack and the flat view, or uses the flat view when 3D is unavailable. */
+  function initializeShelfViewSwitch() {
+    const rackView = byId('rackWrap');
+    const flatView = byId('flatWrap');
+    if (!storeRack) {
+      rackView.hidden = true;
+      flatView.hidden = false;
+      byId('flatNote').hidden = false;
+      return;
+    }
+
+    const showFlatView = isFlat => {
+      rackView.hidden = isFlat;
+      flatView.hidden = !isFlat;
+      hideTooltip();
+      if (!isFlat) requestAnimationFrame(storeRack.resize);
+      (isFlat ? flatView : rackView).scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    };
+    flatView.insertAdjacentHTML(
+      'afterbegin',
+      '<div class="row" style="margin-bottom:12px;justify-content:space-between"><span class="small muted">Flat view: all 20 products side by side for quick comparison.</span><button id="flatBack" class="pri">Back to 3D rack</button></div>'
+    );
+    byId('cvFlat').onclick = () => showFlatView(true);
+    byId('flatBack').onclick = () => showFlatView(false);
+  }
+
+  /** Tooltips and clicks on the flat shelf, for mouse, touch and keyboard. */
+  function initializeShelfCards() {
+    const shelf = byId('shelf');
+    const findCard = event => event.target.closest('.prod');
+
+    shelf.addEventListener('pointermove', event => {
+      lastPointerType = event.pointerType;
+      if (event.pointerType !== 'mouse') return;
+      const card = findCard(event);
+      if (card) showTooltip(+card.dataset.k, event.clientX, event.clientY);
+      else hideTooltip();
+    });
+    shelf.addEventListener('pointerdown', event => {
+      lastPointerType = event.pointerType;
+    });
+    shelf.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'mouse') hideTooltip();
+    });
+    shelf.addEventListener('focusin', event => {
+      const card = findCard(event);
+      if (!card || lastPointerType === 'touch') return;
+      const area = card.getBoundingClientRect();
+      showTooltip(+card.dataset.k, area.right - 10, area.top);
+    });
+    shelf.addEventListener('focusout', () => {
+      if (lastPointerType !== 'mouse') hideTooltip();
+    });
+    shelf.addEventListener('click', event => {
+      const card = findCard(event);
+      if (!card) return;
+      const position = +card.dataset.k;
+      // On touch screens the first tap shows the details and the second tap opens the product.
+      if (lastPointerType !== 'mouse' && highlightedCard !== position) {
+        const area = card.getBoundingClientRect();
+        showTooltip(position, area.left, area.bottom - 20);
+        return;
+      }
+      hideTooltip();
+      openInOptimise(shelfItems[position].record.index);
+    });
+
+    const hideOnScroll = () => {
+      if (lastPointerType === 'mouse') hideTooltip();
+    };
+    addEventListener('scroll', hideOnScroll, {passive: true});
+    addEventListener('keydown', event => {
+      if (event.key === 'Escape') hideTooltip();
+    });
+  }
+
+  function initializeOptimiseScreen() {
+    byId('rStore').innerHTML = renderNameOptions(DATASET.stores);
+    byId('rProd').innerHTML = renderNameOptions(DATASET.products);
+    limitDateInput(byId('rDate'));
+    ['rStore', 'rProd', 'rDate'].forEach(id => byId(id).addEventListener('change', selectRecordFromInputs));
+    byId('rRand').onclick = () => selectRecord(Math.floor(Math.random() * RECORD_COUNT));
+
+    byId('presets').innerHTML = SCENARIOS.map(
+      (scenario, k) => `<button data-k="${k}">${escapeHtml(scenario.name)}</button>`
+    ).join('');
+    byId('presets').addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (button) selectRecord(findScenarioIndex(SCENARIOS[+button.dataset.k]));
+    });
+
+    byId('hdrRun').onclick = runFromHeader;
+    byId('bRun').onclick = togglePlayback;
+    byId('bStep').onclick = stepOneIteration;
+    byId('bReset').onclick = resetRun;
+    byId('parDef').onclick = resetParameters;
+    renderParameterSliders();
+  }
+
+  function initializeBatchScreen() {
+    byId('bCat').innerHTML = renderFilterOptions(DATASET.cats);
+    byId('bGo').onclick = runBatchTest;
+  }
+
+  function initializeSensitivityScreen() {
+    byId('sGo').onclick = () => {
+      byId('sGo').disabled = true;
+      // A short delay lets the browser show the disabled button before the sweep starts.
+      setTimeout(() => {
+        runSensitivitySweep();
+        byId('sGo').disabled = false;
+      }, 20);
+    };
+  }
+
+  function initializeFormulaScreen() {
+    byId('xW').innerHTML = renderScoreOptions(DATASET.weathers, WEATHER_SCORES);
+    byId('xSe').innerHTML = renderScoreOptions(DATASET.seasons, SEASON_SCORES);
+    ['xD', 'xI', 'xPr', 'xW', 'xSe'].forEach(id => byId(id).addEventListener('input', updateFormulaScreen));
+    byId('xUse').onclick = useSelectedRecordInFormula;
+    byId('xOpt').onclick = setFormulaToOptimum;
+  }
+
+  function initializeCodeMapScreen() {
+    renderCodeMap();
+    byId('codeBox').addEventListener('click', copyCodeExtract);
+  }
+
+  /** The record viewed last time in this browser, or scenario 4 on a first visit. */
+  function getStartRecordIndex() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.record);
+      if (saved !== null && +saved >= 0 && +saved < RECORD_COUNT) return +saved;
+    } catch (error) {
+      // Saved settings are unavailable: use the default record.
+    }
+    return findScenarioIndex(START_SCENARIO);
+  }
+
+  function initializeApplication() {
+    initializeDatasetScreen();
+    initializeShelfScreen();
+    initializeOptimiseScreen();
+    initializeBatchScreen();
+    initializeSensitivityScreen();
+    initializeFormulaScreen();
+    initializeCodeMapScreen();
+    renderOverviewSummary();
+    startOverviewDemo();
+    selectRecord(getStartRecordIndex());
+
+    window.addEventListener('hashchange', showCurrentView);
+    new ResizeObserver(redrawVisibleScreen).observe(document.querySelector('main'));
+    showCurrentView();
+  }
+
+  if (DATASET_LOADED) initializeApplication();
+  else byId('hdrRec').textContent = 'Dataset file data.js did not load.';
+}
+</script>
+</body>
+</html>
